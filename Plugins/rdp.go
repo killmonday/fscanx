@@ -17,6 +17,8 @@ type Brutelist struct {
 }
 
 func RdpScan(info *common.HostInfo) (tmperr error) {
+	// login.Socks5Proxy 已在 common.Flag() 启动期一次性同步（reviewer MEDIUM-3：包级全局，
+	// RdpScan 并发多主机时入口赋值构成 write/write 数据竞争；原 -screen 分支内赋值缺陷见 flag.go 注释）
 	//通过NLA获取系统信息
 	host := info.Host + ":" + info.Ports
 	g := login.NewClient(host, login.LogLever)
@@ -65,8 +67,7 @@ func RdpScan(info *common.HostInfo) (tmperr error) {
 
 	if common.IsScreenShot {
 		//rdp截屏
-		login.Socks5Proxy = common.Socks5Proxy // socks5://127.0.0.1:10808
-		login.LogLever = glog.NONE             // TRACE DEBUG INFO WARN ERROR NONE
+		login.LogLever = glog.NONE // TRACE DEBUG INFO WARN ERROR NONE
 		status, rdpErr := login.RdpConn(host, common.Domain, "", "", common.TcpTimeout, x224.PROTOCOL_SSL)
 		if status == true {
 			//fmt.Printf("[+] RDP %v, domain:%v, user:%v pass:%v\n", host, common.Domain, "", "")

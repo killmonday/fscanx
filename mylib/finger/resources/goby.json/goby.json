@@ -2209,56 +2209,64 @@
   }]
 }, {
   "name": "HFS",
-  "logic": "((a||b||c||d||e) &&f&&g&&h) || ((i||j) &&k&&l)",
-  "rule": [{
-    "label": "a",
-    "feature": "Server: HFS",
-    "is_equal": true
-  }, {
-    "label": "b",
-    "feature": "hfs_sid_=",
-    "is_equal": true
-  }, {
-    "label": "c",
-    "feature": "HFS",
-    "is_equal": true
-  }, {
-    "label": "d",
-    "feature": "hfs/\\\">HttpFileServer",
-    "is_equal": true
-  }, {
-    "label": "e",
-    "feature": "<a href=\\\"http://www.rejetto.com/hfs/\\\">HttpFileServer 2.3g</a>",
-    "is_equal": true
-  }, {
-    "label": "f",
-    "feature": "couchdb",
-    "is_equal": false
-  }, {
-    "label": "g",
-    "feature": "drupal",
-    "is_equal": false
-  }, {
-    "label": "h",
-    "feature": "<h2>Blog Comments</h2>",
-    "is_equal": false
-  }, {
-    "label": "i",
-    "feature": "hfs_sid_=",
-    "is_equal": true
-  }, {
-    "label": "j",
-    "feature": "Server: HFS",
-    "is_equal": true
-  }, {
-    "label": "k",
-    "feature": "couchdb",
-    "is_equal": false
-  }, {
-    "label": "l",
-    "feature": "drupal",
-    "is_equal": false
-  }]
+  "logic": "((a||b||d||e) &&f&&g&&h) || ((i||j) &&k&&l)",
+  "rule": [
+    {
+      "label": "a",
+      "feature": "Server: HFS",
+      "is_equal": true
+    },
+    {
+      "label": "b",
+      "feature": "hfs_sid_=",
+      "is_equal": true
+    },
+    {
+      "label": "d",
+      "feature": "hfs/\\\">HttpFileServer",
+      "is_equal": true
+    },
+    {
+      "label": "e",
+      "feature": "<a href=\\\"http://www.rejetto.com/hfs/\\\">HttpFileServer 2.3g</a>",
+      "is_equal": true
+    },
+    {
+      "label": "f",
+      "feature": "couchdb",
+      "is_equal": false
+    },
+    {
+      "label": "g",
+      "feature": "drupal",
+      "is_equal": false
+    },
+    {
+      "label": "h",
+      "feature": "<h2>Blog Comments</h2>",
+      "is_equal": false
+    },
+    {
+      "label": "i",
+      "feature": "hfs_sid_=",
+      "is_equal": true
+    },
+    {
+      "label": "j",
+      "feature": "Server: HFS",
+      "is_equal": true
+    },
+    {
+      "label": "k",
+      "feature": "couchdb",
+      "is_equal": false
+    },
+    {
+      "label": "l",
+      "feature": "drupal",
+      "is_equal": false
+    }
+  ]
 }, {
   "name": "3Com-OfficeConnect-VPN-Firewall",
   "logic": "a",
@@ -95158,14 +95166,6 @@
     "is_equal": true
   }]
 }, {
-  "name": "frp",
-  "logic": "a",
-  "rule": [{
-    "label": "a",
-    "feature": "frp",
-    "is_equal": true
-  }]
-}, {
   "name": "Mars",
   "logic": "a",
   "rule": [{
@@ -98931,7 +98931,7 @@
     "feature": "ATP100W",
     "is_equal": true
   }]
-},{
+}, {
   "name": "长亭谛听蜜罐",
   "logic": "a&&b",
   "rule": [{
@@ -98974,32 +98974,32 @@
     "label": "c",
     "feature": "http://127.0.0.1:8080/",
     "is_equal": true
-  },{
-    "name": "长亭谛听蜜罐",
-    "logic": "(a&&b)||c",
-    "rule": [{
-      "label": "a",
-      "feature": "WordPress site v4.5",
-      "is_equal": true
-    }, {
-      "label": "b",
-      "feature": "展开子菜单",
-      "is_equal": true
-    }, {
-      "label": "c",
-      "feature": "<script type=\"text/javascript\" src=\"/js/moment.js\" referrerpolicy=\"unsafe-url\"></script></head>",
-      "is_equal": true
-    }]
-  },{
-    "name": "长亭谛听蜜罐",
-    "logic": "a",
-    "rule": [{
-      "label": "a",
-      "feature": "<script src=\"/media/jui/js/jquery.min.js?t=1670805856\"></script>",
-      "is_equal": true
-    }]
   }]
 }, {
+  "name": "长亭谛听蜜罐",
+  "logic": "(a&&b)||c",
+  "rule": [{
+    "label": "a",
+    "feature": "WordPress site v4.5",
+    "is_equal": true
+  }, {
+    "label": "b",
+    "feature": "展开子菜单",
+    "is_equal": true
+  }, {
+    "label": "c",
+    "feature": "<script type=\"text/javascript\" src=\"/js/moment.js\" referrerpolicy=\"unsafe-url\"></script></head>",
+    "is_equal": true
+  }]
+}, {
+  "name": "长亭谛听蜜罐",
+  "logic": "a",
+  "rule": [{
+    "label": "a",
+    "feature": "<script src=\"/media/jui/js/jquery.min.js?t=1670805856\"></script>",
+    "is_equal": true
+  }]
+},{
   "name": "若依-RuoYi",
   "focus": true,
   "logic": "(a&&b) || (c&&d) || (e&&f)",

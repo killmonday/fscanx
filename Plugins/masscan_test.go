@@ -120,9 +120,9 @@ func TestNormalizeMasscanTargets(t *testing.T) {
 		tokens = append(tokens, splitMasscanTargetLine(line)...)
 	}
 
-	targets, err := normalizeMasscanTargets(tokens)
+	targets, err := NormalizeMasscanTargets(tokens)
 	if err != nil {
-		t.Fatalf("normalizeMasscanTargets: %v", err)
+		t.Fatalf("NormalizeMasscanTargets: %v", err)
 	}
 
 	for _, want := range []string{
@@ -155,25 +155,25 @@ func TestNormalizeMasscanPorts(t *testing.T) {
 		{"80", "80", "", true},
 	}
 	for _, tc := range cases {
-		got, err := normalizeMasscanPorts(tc.raw, tc.exclude)
+		got, err := NormalizeMasscanPorts(tc.raw, tc.exclude)
 		if tc.wantErr {
 			if err == nil {
-				t.Errorf("normalizeMasscanPorts(%q,%q) = %q, want error", tc.raw, tc.exclude, got)
+				t.Errorf("NormalizeMasscanPorts(%q,%q) = %q, want error", tc.raw, tc.exclude, got)
 			}
 			continue
 		}
 		if err != nil {
-			t.Errorf("normalizeMasscanPorts(%q,%q): %v", tc.raw, tc.exclude, err)
+			t.Errorf("NormalizeMasscanPorts(%q,%q): %v", tc.raw, tc.exclude, err)
 			continue
 		}
 		if got != tc.want {
-			t.Errorf("normalizeMasscanPorts(%q,%q) = %q, want %q", tc.raw, tc.exclude, got, tc.want)
+			t.Errorf("NormalizeMasscanPorts(%q,%q) = %q, want %q", tc.raw, tc.exclude, got, tc.want)
 		}
 	}
 
-	web, err := normalizeMasscanPorts("web", "")
+	web, err := NormalizeMasscanPorts("web", "")
 	if err != nil {
-		t.Fatalf("normalizeMasscanPorts(web): %v", err)
+		t.Fatalf("NormalizeMasscanPorts(web): %v", err)
 	}
 	if strings.Contains(web, "，") || !strings.Contains(web, "80") || !strings.Contains(web, "443") {
 		t.Fatalf("web ports not normalized as expected: %q", web)
@@ -201,12 +201,12 @@ func TestParseMasscanStatus(t *testing.T) {
 }
 
 func TestParseMasscanExtraArgs(t *testing.T) {
-	if args, err := parseMasscanExtraArgs("--wait 3 --adapter-ip 10.0.0.1"); err != nil || len(args) != 4 {
+	if args, err := ParseMasscanExtraArgs("--wait 3 --adapter-ip 10.0.0.1"); err != nil || len(args) != 4 {
 		t.Fatalf("valid args = %v, %v", args, err)
 	}
 	for _, raw := range []string{"-p80", "--rate=1000", "-iL hosts.txt"} {
-		if _, err := parseMasscanExtraArgs(raw); err == nil {
-			t.Errorf("parseMasscanExtraArgs(%q) = nil, want error", raw)
+		if _, err := ParseMasscanExtraArgs(raw); err == nil {
+			t.Errorf("ParseMasscanExtraArgs(%q) = nil, want error", raw)
 		}
 	}
 }
@@ -248,14 +248,14 @@ func TestWriteMasscanTargetFileReadOnly(t *testing.T) {
 func TestFindMasscanBinaryUserPath(t *testing.T) {
 	dir := t.TempDir()
 	path := writeTestBinary(t, dir, "masscan_fake", peTestHeader(0x8664))
-	got, err := findMasscanBinary(path, runtime.GOOS, runtime.GOARCH)
+	got, err := FindMasscanBinary(path, runtime.GOOS, runtime.GOARCH)
 	if err != nil {
-		t.Fatalf("findMasscanBinary: %v", err)
+		t.Fatalf("FindMasscanBinary: %v", err)
 	}
 	if !filepath.IsAbs(got) {
 		t.Fatalf("path = %q, want absolute", got)
 	}
-	if _, err := findMasscanBinary(filepath.Join(dir, "missing"), runtime.GOOS, runtime.GOARCH); err == nil {
+	if _, err := FindMasscanBinary(filepath.Join(dir, "missing"), runtime.GOOS, runtime.GOARCH); err == nil {
 		t.Fatal("missing -mp path should error")
 	}
 }

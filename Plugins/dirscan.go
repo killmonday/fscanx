@@ -38,6 +38,137 @@ const (
 	dirSlowPathMark   = 2 * time.Second  // 单路径慢标记阈值（统计进慢站点画像）
 )
 
+// ---------- web 任务化注入口（BL-DIR-004；CLI 恒零值/不调用，零变化） ----------
+
+// DirHitSink 可选结构化命中回调：聚合器 flush 时逐条交付（url=站点+首个命中路径、
+// status/title/fps 与 CLI Product 行同构）。web 任务据此把 (站点,路径) 入资产；CLI 恒
+// nil 零变化。与 brute 的成功行文本解析（BL-BRUTE-001）是不同发射形态的各自选择——
+// 目录扫描单发射点（聚合器 flush）用回调，无需脆弱文本解析（BL-DIR-004 复审定稿）。
+// 注册方自带 recover。
+var DirHitSink func(url string, status int, title string, fps []string)
+
+// DirScanCancelled 可选取消查询钩子：调度器每轮发射前调用，true 时标记全部站点剩余
+// 路径跳过并 sealed——在途请求（每站点 ≤1）完成后自然排空（诚实口径：取消=停止派发
+// 新请求，界面明示「可能短暂排空」）。CLI 恒 nil 零变化。
+var DirScanCancelled func() bool
+
+// dirClientOverride web 注入的按任务 client（代理拨号/线程无关），非 nil 时优先于
+// 惰性 client——经 SetDirClient + NewDirHTTPClient 构造（CheckRedirect 策略同内置）。
+var dirClientOverride *http.Client
+
+// SetDirClient 注入目录扫描 client（BL-DIR-004 web 按任务代理构造）；nil 恢复内置。
+func SetDirClient(c *http.Client) { dirClientOverride = c }
+
+// NewDirHTTPClient 按给定 Transport 构造目录扫描 client（CheckRedirect 同源同前缀
+// 策略与内置 dirHTTPClient 完全一致，超时对齐 WebTimeout 秒）——web 任务按代理拨号
+// 构造专用 Transport 后经 SetDirClient 注入。
+func NewDirHTTPClient(transport http.RoundTripper, timeoutSecs int64) *http.Client {
+	return &http.Client{
+		Transport: transport,
+		Timeout:   time.Duration(timeoutSecs) * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			return dirRedirectPolicy(req, via)
+		},
+	}
+}
+
+// dirRedirectPolicy 「先 host 后 path 前缀」的同源同前缀跟随策略（302 型软 404 的
+// 站点级收口跳转；跨 host/非原路径子路径不跟随）。
+func dirRedirectPolicy(req *http.Request, via []*http.Request) error {
+	if len(via) >= dirRedirectLimit {
+		return http.ErrUseLastResponse
+	}
+	orig := via[0].URL
+	if orig.Host != req.URL.Host {
+		return http.ErrUseLastResponse
+	}
+	base := strings.TrimSuffix(orig.Path, "/")
+	if base == "" {
+		return http.ErrUseLastResponse
+	}
+	if req.URL.Path != base && !strings.HasPrefix(req.URL.Path, base+"/") {
+		return http.ErrUseLastResponse
+	}
+	return nil
+}
+
+// ResetDirScan 会话重置：整体重建调度器（done/taskCh 通道 close 后不可复用——测试
+// helper 同契约）、清字典缓存与 client 注入。调用前提：旧会话已彻底排空（互斥组串行
+// 下 SealAndDrain 已返回）；异常残留（未排空）只警告不阻断——worker 已实例绑定，
+// 重建不会互踩新会话，残留协程随旧 taskCh 阻塞泄漏（知悉）。CLI 单次运行不调用。
+func ResetDirScan() {
+	if dirSched.started { // 从未启动的调度器（包 init 形态）done 恒开——select 会误报，门控（reviewer R-2）
+		select {
+		case <-dirSched.done:
+		default:
+			common.Printf("[!] dirscan: previous session not drained, forcing reset (leaked goroutines possible)\n")
+		}
+	}
+	dirSched = &dirScheduler{
+		reg:    make(map[string]struct{}),
+		taskCh: make(chan dirTask, dirWorkerNum),
+		wake:   make(chan struct{}, 1),
+		done:   make(chan struct{}),
+	}
+	dirPathsOnce = sync.Once{}
+	dirPaths, dirPathsErr = nil, nil
+	dirClientOnce = sync.Once{}
+	dirClientInst = nil
+	dirClientOverride = nil
+}
+
+// SetDirPaths 自定义字典注入（BL-DIR-004 web 任务自定义字典；行规则与 loadDirPaths
+// 一致：TrimSpace、空行与 # 注释跳过、无 / 前缀补齐）。须标记字典 Once 已触发——否则
+// RegisterSite 内的 loadDirPaths 会用内置字典覆盖本次注入。空/全注释切片=dirPathsErr
+// 置错（RegisterSite/SealAndDrain 走禁用分支）。
+func SetDirPaths(paths []string) {
+	dirPaths = make([]string, 0, len(paths))
+	for _, line := range paths {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if !strings.HasPrefix(line, "/") {
+			line = "/" + line
+		}
+		dirPaths = append(dirPaths, line)
+	}
+	dirPathsErr = nil
+	if len(dirPaths) == 0 {
+		dirPathsErr = errors.New("empty dir dictionary")
+	}
+	dirPathsOnce.Do(func() {}) // 标记已加载：防 RegisterSite→loadDirPaths 用内置字典覆盖注入值
+}
+
+// BuildSeedPresents 从资产行的指纹与标题构造首页呈现集合（单条呈现 key）——web 任务
+// 注册站点时防软 404 误报的 seedPresents 来源（backlog 定稿：资产已有 fingerprints/
+// title 构造，缺失时传 nil 由 RegisterSite 兜底空集合）。指纹排序规范化在 presentKey 内。
+func BuildSeedPresents(fps []string, title string) map[string]struct{} {
+	clean := make([]string, 0, len(fps))
+	for _, f := range fps {
+		if f = strings.TrimSpace(f); f != "" {
+			clean = append(clean, f)
+		}
+	}
+	if len(clean) == 0 {
+		return nil // 无指纹资产：交由 RegisterSite 兜底空集合（差集判定退化，全部命中放行）
+	}
+	return map[string]struct{}{presentKey(clean, normalizeTitle(title)): {}}
+}
+
+// DirScanStats 调度器统计快照（web 进度上报用；调用时调度器未启动=零值）。
+func DirScanStats() (sites, donePaths, totalPaths, findings int) {
+	d := dirSched
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	sites = len(d.sites)
+	total := len(dirPaths)
+	for _, s := range d.sites {
+		donePaths += s.idx - s.inflight
+	}
+	return sites, donePaths, sites * total, d.totalFinds
+}
+
 // ---------- 字典 ----------
 
 //go:embed dirlist.txt
@@ -345,14 +476,17 @@ func RegisterSite(url string, seedPresents map[string]struct{}) {
 	if !dirSched.started {
 		dirSched.started = true
 		firstStart = true
+		sched := dirSched // 实例绑定：worker/run/progressLoop 只碰本会话实例——
+		// ResetDirScan 替换包级 dirSched 后，旧会话残留协程不会串绑新实例的
+		// taskCh/WaitGroup（reviewer L-1：跨会话负 WaitGroup panic 根因消除）
 		client := dirHTTPClient()
 		for i := 0; i < dirWorkerCount(); i++ {
-			dirSched.workers.Add(1)
-			go dirWorker(client)
+			sched.workers.Add(1)
+			go sched.dirWorker(client)
 		}
-		go dirSched.run()
-		dirSched.workers.Add(1)
-		go dirSched.progressLoop() // 纳入收尾 join：tick 与 done 竞争窗口下进度行可能晚于
+		go sched.run()
+		sched.workers.Add(1)
+		go sched.progressLoop() // 纳入收尾 join：tick 与 done 竞争窗口下进度行可能晚于
 		// LogWG 归零发出 → close(Results) 后 send panic（独立审查中危项；done 关闭后
 		// select 立即返回 Done，workers.Wait 不卡）
 	}
@@ -374,13 +508,55 @@ func (d *dirScheduler) wakeup() {
 
 // run 调度主循环：轮询环找"在途==0 且路径未扫完"的站点发射任务；
 // 全忙时阻塞等待；sealed 且现存站点全部排空后 close 任务通道收尾。
+// flushDrainedSitesLocked 兜底 flush：已排空（drained）但聚合器仍非空的站点逐个收割。
+// 取消路径（DirScanCancelled 钩子把 idx 标记到 len）下，站点的最后一个任务可能早已
+// complete（当时未 drained，未 flush）——此后再无任务触发 complete，命中将随会话结束
+// 丢失；run() 退出前调用本函数收割。正常路径（无取消）drained 只在 complete 内成立、
+// 同一次 complete 必已 flush，本函数为空操作。调用方持锁；返回交付物锁外发送。
+func (d *dirScheduler) flushDrainedSitesLocked() (deliveries []dirHit, lines []string) {
+	for _, s := range d.sites {
+		if s.drained() && len(s.hits) > 0 {
+			d.totalFinds += len(s.hits)
+			for _, h := range s.hits {
+				lines = append(lines, fmt.Sprintf("[+] Product %s\t%d\t(%s)\t%s", h.url, h.status, h.title, h.fps))
+			}
+			if DirHitSink != nil {
+				deliveries = append(deliveries, s.hits...)
+			}
+			s.hits = nil
+			s.seeds = nil
+			s.seedFps = nil
+			s.seen = nil
+		}
+	}
+	return deliveries, lines
+}
+
 func (d *dirScheduler) run() {
 	defer close(d.done)
 	for {
 		d.mu.Lock()
+		if DirScanCancelled != nil && DirScanCancelled() {
+			// 取消（BL-DIR-004）：停止派发——全部站点剩余路径标记跳过（web 流程 SealAndDrain
+			// 在注册后立即调用，sealed 恒为 true，故此处不判 sealed；幂等重复标记无害），
+			// 在途请求（每站点 ≤1）完成后自然排空；孤儿聚合命中由退出前 flushDrainedSitesLocked 收割
+			for _, s := range d.sites {
+				s.idx = len(dirPaths)
+			}
+			d.sealed = true
+		}
 		if d.sealed && d.allDrainedLocked() {
+			deliveries, lines := d.flushDrainedSitesLocked()
 			close(d.taskCh)
 			d.mu.Unlock()
+			if DirHitSink != nil {
+				for _, dv := range deliveries {
+					DirHitSink(dv.url, dv.status, dv.title, splitFps(dv.fps))
+				}
+			}
+			for _, l := range lines {
+				common.LogSuccess(l)
+			}
 			return
 		}
 		var task dirTask
@@ -452,12 +628,16 @@ func (d *dirScheduler) complete(s *dirSite) {
 	d.mu.Lock()
 	s.inflight--
 	var lines []string
+	var deliveries []dirHit
 	if s.drained() {
 		d.totalFinds += len(s.hits)
 		lines = make([]string, 0, len(s.hits)+1)
 		for _, h := range s.hits {
 			// 与 DoWebScan 输出行同构：[+] Product <url>\t<status>\t(<title>)\t<fps>
 			lines = append(lines, fmt.Sprintf("[+] Product %s\t%d\t(%s)\t%s", h.url, h.status, h.title, h.fps))
+		}
+		if DirHitSink != nil {
+			deliveries = append(deliveries, s.hits...) // 结构化交付快照（BL-DIR-004，锁内取锁外发）
 		}
 		// 诊断画像输出（BL-DIR-001 慢站点排查用；二轮真机画像定性并落地连续慢熔断后，
 		// 经用户决策暂时注释——统计与 slowSiteLine 函数保留，下次排查恢复此块即可）
@@ -470,17 +650,34 @@ func (d *dirScheduler) complete(s *dirSite) {
 		s.seen = nil
 	}
 	d.mu.Unlock()
+	if DirHitSink != nil {
+		for _, dv := range deliveries {
+			DirHitSink(dv.url, dv.status, dv.title, splitFps(dv.fps))
+		}
+	}
 	for _, l := range lines {
 		common.LogSuccess(l)
 	}
 	d.wakeup()
 }
 
+// splitFps 聚合 fps 串（"A, B" 形态，join 用 ", "）还原切片——sink 结构化交付用。
+func splitFps(fps string) []string {
+	parts := strings.Split(fps, ", ")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // ---------- worker ----------
 
-func dirWorker(client *http.Client) {
-	defer dirSched.workers.Done()
-	for task := range dirSched.taskCh {
+func (d *dirScheduler) dirWorker(client *http.Client) {
+	defer d.workers.Done()
+	for task := range d.taskCh {
 		func() {
 			// defer LIFO：先 complete 后 recover——panic 展开中在途计数仍递减（panic-safe），
 			// 随后 recover 吞掉 panic 防止杀死 worker（项目 pool recover 惯例）
@@ -602,31 +799,18 @@ var (
 // 跳到不同 host（CDN/统一认证域）或非原路径子路径（302 型软 404 的站点级收口
 // 跳转）时不跟随，返回最后响应（302 响应体通常无指纹，自然被判定丢弃）。
 func dirHTTPClient() *http.Client {
+	if dirClientOverride != nil { // web 按任务注入（BL-DIR-004）：优先于惰性 client
+		return dirClientOverride
+	}
 	dirClientOnce.Do(func() {
 		tr := http.DefaultTransport
 		if lib.Client != nil && lib.Client.Transport != nil {
 			tr = lib.Client.Transport
 		}
 		dirClientInst = &http.Client{
-			Transport: tr,
-			Timeout:   time.Duration(common.WebTimeout) * time.Second,
-			CheckRedirect: func(req *http.Request, via []*http.Request) error {
-				if len(via) >= dirRedirectLimit {
-					return http.ErrUseLastResponse
-				}
-				orig := via[0].URL
-				if orig.Host != req.URL.Host {
-					return http.ErrUseLastResponse
-				}
-				base := strings.TrimSuffix(orig.Path, "/")
-				if base == "" {
-					return http.ErrUseLastResponse
-				}
-				if req.URL.Path != base && !strings.HasPrefix(req.URL.Path, base+"/") {
-					return http.ErrUseLastResponse
-				}
-				return nil
-			},
+			Transport:     tr,
+			Timeout:       time.Duration(common.WebTimeout) * time.Second,
+			CheckRedirect: dirRedirectPolicy,
 		}
 	})
 	return dirClientInst

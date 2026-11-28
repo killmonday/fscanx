@@ -73,12 +73,12 @@ func Flag(Info *HostInfo) {
 	flag.StringVar(&URL, "u", "", "url")
 	flag.StringVar(&UrlFile, "uf", "", "urlfile")
 	flag.StringVar(&Pocinfo.PocName, "pocname", "", "use the pocs these contain pocname, -pocname weblogic")
-	flag.StringVar(&Proxy, "proxy", "", "set poc scan proxy,  -proxy http://127.0.0.1:8080")
+	flag.StringVar(&Proxy, "proxy", "", "set global http proxy for all web traffic (probe/fingerprint/dir/poc), e.g. -proxy http://127.0.0.1:8080")
 	flag.StringVar(&Socks5Proxy, "socks5", "", "set socks5 proxy, will be used in tcp connection, timeout setting will not work")
 	flag.StringVar(&Cookie, "cookie", "", "set poc cookie,-cookie rememberMe=login")
 	flag.Int64Var(&WebTimeout, "wt", 9, "Set web timeout")
 	flag.BoolVar(&DnsLog, "dns", false, "using dnslog poc")
-	flag.IntVar(&PocNum, "num", 30, "poc rate")
+	flag.IntVar(&PocNum, "num", 30, "poc concurrency per target (全量 -pocname=all 模式；智能定向单目标并发温和上限 8，BL-POC-010)")
 	flag.StringVar(&SC, "sc", "", "ms17 shellcode,as -sc add")
 	flag.BoolVar(&IsWmi, "wmi", false, "start wmi")
 	flag.StringVar(&Hash, "hash", "", "hash")
@@ -115,6 +115,16 @@ func Flag(Info *HostInfo) {
 	} else {
 		WebScanRateCtrlCh = make(chan struct{}, WebScanThreadNum)
 	}
+	// BL-POC-010 流量口径显性化：最坏瞬时 web 类并发 ≈ 目标并发 × 单目标 POC 并发
+	// （智能定向 ≤8 / 全量 -num）。打印用实际生效参数——本分支即上方 WebScanRateCtrlCh
+	// 的容量语义（管道模式 -t、常规 -tn）。措辞标「最坏瞬时」：常态远低于此（多数目标
+	// 无命中名单不打、poc 也可能未开）。
+	webRateCap := WebScanThreadNum
+	if usesStdinLikePipeline() {
+		webRateCap = PortScanThreadNum
+	}
+	fmt.Printf("[*] 流量口径：最坏瞬时 web 并发 ≈ 目标并发 %d × 单目标 POC 并发（智能定向≤8 / 全量 -num=%d）；实际常态远低于最坏值\n",
+		webRateCap, PocNum)
 	PluginTaskRateCtrlCh = make(chan struct{}, WebScanThreadNum+BruteThread) //该通道用来控制插件类型的所有任务的整体并发数。其中，口令爆破任务、web探测任务还有自己额外的并发控制
 	BruteTaskRateCtrlCh = make(chan struct{}, BruteThread)
 	PoolScan = pond.New(PortScanThreadNum*5+WebScanThreadNum+BruteThread, PortScanThreadNum*25) // gopool.WithMinWorkers(PortScanThreadNum)
@@ -124,6 +134,10 @@ func Flag(Info *HostInfo) {
 	if Socks5Proxy != "" {
 		AutoScanProtocols = "tcp"
 	}
+	// BL-PRX-002：rdp 代理设定启动期一次性同步——原 RdpScan 的 IsScreenShot 分支内赋值
+	// 使 ProbeOSInfo/爆破恒直连（出口暴露）且顺序副作用，移到插件入口又构成并发写竞争，
+	// 最终定于启动期一次写入（reviewer MEDIUM-3 方案）
+	login.Socks5Proxy = Socks5Proxy
 
 	if IsScreenShot {
 		nowTimestamp := time.Now().Format("2006_01_02_15_04_05")

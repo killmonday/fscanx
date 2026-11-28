@@ -114,7 +114,8 @@ func ReadInteger(r io.Reader) (int, error) {
 	case 3:
 		integer1, _ := core.ReadUInt8(r)
 		integer2, _ := core.ReadUint16BE(r)
-		return int(integer2) + int(integer1<<16), nil
+		// vet shift 修正（BL-BLD-002）：uint8<<16 恒为 0——高位长度段被丢弃；先转 int 再移位
+		return int(integer2) + int(integer1)<<16, nil
 	case 4:
 		num, _ := core.ReadUInt32BE(r)
 		return int(num), nil

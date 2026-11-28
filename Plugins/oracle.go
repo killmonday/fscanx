@@ -43,6 +43,9 @@ func OracleScan(info *common.HostInfo) (tmperr error) {
 
 func OracleConn(info *common.HostInfo, user string, pass string) (flag bool, err error) {
 	flag = false
+	if common.Socks5Proxy != "" {
+		warnOracleNoProxyDial()
+	}
 	Host, Port, Username, Password := info.Host, info.Ports, user, pass
 	dataSourceName := fmt.Sprintf("oracle://%s:%s@%s:%s/orcl", Username, Password, Host, Port)
 	db, err := sql.Open("oracle", dataSourceName)

@@ -605,7 +605,27 @@ func RandomStr(randSource *rand.Rand, letterBytes string, n int) string {
 	return string(randBytes)
 }
 
+// DoRequestHook 请求捕获钩子（BL-TOOL-002 调试通道）：每次 POC HTTP 交换后同步调用
+// （nil=未启用——CLI 恒 nil，零开销零行为变化）。resp/reqBody 在请求失败时可为 nil。
+var DoRequestHook func(req *http.Request, resp *Response, reqBody []byte, err error)
+
+// DebugClient/DebugClientNoRedir 调试专用通道（BL-TOOL-002）：非 nil 时优先级最高
+// （> PocClient > Client）——web 调试按任务代理三态构造注入；CLI 恒 nil，全局 client
+// 语义不变（web 进程也恒 nil——调试通道独立构造，不依赖全局初始化）。
+var (
+	DebugClient        *http.Client
+	DebugClientNoRedir *http.Client
+)
+
 func DoRequest(req *http.Request, redirect bool) (*Response, error) {
+	hookOn := DoRequestHook != nil
+	var reqBody []byte
+	if hookOn && req.Body != nil && req.Body != http.NoBody {
+		// 捕获请求体（预读重置——transport 需要可重读 body；仅 hook 启用时执行）
+		reqBody, _ = io.ReadAll(req.Body)
+		req.Body = io.NopCloser(bytes.NewReader(reqBody))
+		req.ContentLength = int64(len(reqBody))
+	}
 	if req.Body == nil || req.Body == http.NoBody {
 	} else {
 		req.Header.Set("Content-Length", strconv.Itoa(int(req.ContentLength)))
@@ -615,12 +635,24 @@ func DoRequest(req *http.Request, redirect bool) (*Response, error) {
 	}
 	var oResp *http.Response
 	var err error
+	// POC 通道（BL-POC-010）：调用面仅 POC 执行路径（rule 请求/CEL 内置函数），同 host
+	// 并发由 CheckMultiPoc worker 数控制，transport 层不再二次串行化。
+	client, clientNoRedir := Client, ClientNoRedirect
+	if PocClient != nil {
+		client, clientNoRedir = PocClient, PocClientNoRedir
+	}
+	if DebugClient != nil {
+		client, clientNoRedir = DebugClient, DebugClientNoRedir
+	}
 	if redirect {
-		oResp, err = Client.Do(req)
+		oResp, err = client.Do(req)
 	} else {
-		oResp, err = ClientNoRedirect.Do(req)
+		oResp, err = clientNoRedir.Do(req)
 	}
 	if err != nil {
+		if hookOn {
+			DoRequestHook(req, nil, reqBody, err)
+		}
 		//fmt.Println("[-]DoRequest error: ",err)
 		return nil, err
 	}
@@ -629,6 +661,9 @@ func DoRequest(req *http.Request, redirect bool) (*Response, error) {
 	if err != nil {
 		common.LogError("[-] ParseResponse error: " + err.Error())
 		//return nil, err
+	}
+	if hookOn {
+		DoRequestHook(req, resp, reqBody, err)
 	}
 	return resp, err
 }

@@ -308,7 +308,7 @@ func (c *Client) recvServerControlCooperatePDU(s []byte) {
 		c.transport.Once("data", c.recvServerControlCooperatePDU)
 		return
 	}
-	glog.Debug("-------------PDUType2 = %02x\n", dataPdu.Header.PDUType2)
+	glog.Debugf("-------------PDUType2 = %02x\n", dataPdu.Header.PDUType2)
 	if dataPdu.Header.PDUType2 == PDUTYPE2_SAVE_SESSION_INFO {
 		c.Emit("success")
 	}

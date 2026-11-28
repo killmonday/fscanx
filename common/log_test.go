@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/fatih/color"
@@ -85,4 +86,33 @@ func TestPrintFpsTailEmptySeg(t *testing.T) {
 	if want := "\x1b[37m\n\x1b[0m"; got != want {
 		t.Fatalf("空段输出异常:\n got %q\nwant %q", got, want)
 	}
+}
+
+// BL-POC-013 并发回归锚：LogSuccess/LogError 多 goroutine 并发调用（POC 并发命中
+// CheckMultiPoc 双 worker 同瞬落地的放大形态）。修复前 LogSucTime/LogErrTime 为裸
+// int64 全局，-race 必报 write/write；修复后原子化，本测试稳定绿。
+func TestLogTimeGlobalsConcurrentNoRace(t *testing.T) {
+	// 不触碰 Silent 等打印开关全局：SaveLog goroutine 与包 init 同生命周期读它，
+	// 测试期写入会引入第二处竞争（Silent 为启动期单次写——flag 绑定，产品路径无并发写，
+	// 同源隐患记 BL-POC-013 状态记录不在本 item 范围）。测试输出噪声可接受。
+	// WaitTime 局部置值：让 LogError 走 WaitTime!=0 分支（LogErrTime 唯一 Load/Store 路径），
+	// 锚覆盖全部原子点；写发生在 goroutine 创建前（happen-before），无新增竞争
+	oldWait := WaitTime
+	WaitTime = 1
+	defer func() { WaitTime = oldWait }()
+	var wg sync.WaitGroup
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func(n int) {
+			defer wg.Done()
+			for j := 0; j < 50; j++ {
+				LogSuccess("[+] Product http://127.0.0.1:%d\t200\t(并发锚)\t[nginx]", n)
+				LogError("锚定噪声")
+			}
+		}(i)
+	}
+	wg.Wait()
+	// 排干 SaveLog 队列（LogWG 每消费一条 Done）：不排干则锚测试结束后 SaveLog 仍在
+	// 打印（withProgress 触碰进度状态），与后续 progress 测试互踩——测试隔离要求。
+	LogWG.Wait()
 }

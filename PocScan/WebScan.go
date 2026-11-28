@@ -17,6 +17,12 @@ var Pocs embed.FS
 var once sync.Once
 var AllPocs []*lib.Poc
 
+// EnsureLoaded 确保 POC 库已加载（once.Do(initpoc) 导出包装——web 调试 API 首用前调用；
+// CLI 主管线 PocScan() 入口已含 once.Do，行为不变，BL-TOOL-002 加法）。
+func EnsureLoaded() {
+	once.Do(initpoc)
+}
+
 func PocScan(info *common.HostInfo) {
 	once.Do(initpoc)
 	var pocinfo = common.Pocinfo
@@ -50,21 +56,37 @@ func PocScan(info *common.HostInfo) {
 	// 重复执行（名字互为前缀的两个 poc 会被同带出来）；AllPocs 经 pocCollector 同名
 	// 去重（外置覆盖内置），name 唯一，map 索引安全。-pocname/all 路径的 filterPoc
 	// Contains 模糊语义保持不变（BL-POC-001 既有承诺）。
+	executeBoundPocs(pocinfo.Target, names)
+}
+
+// executeBoundPocs 智能定向命中名单执行（BL-POC-010）：按名精确索引一次过滤、一轮并发
+// 执行——原逐名调 CheckMultiPoc 是 N 轮串行 + N 次短命池创建销毁（PocNum=30 名义并发，
+// 每名通常 1 任务实际串行）。worker 上限 8 为智能定向温和并发（用户 2026-11-17 拍板，
+// 贴合低噪声定位）；全量模式（Execute）维持 PocNum 不变。名单引用不存在的 poc 名
+// （外置 binds 手写笔误）静默跳过。
+func executeBoundPocs(target string, names []string) {
 	pocIndex := make(map[string]*lib.Poc, len(AllPocs))
 	for _, p := range AllPocs {
 		pocIndex[p.Name] = p
 	}
+	selected := make([]*lib.Poc, 0, len(names))
 	for _, name := range names {
-		p, ok := pocIndex[name]
-		if !ok {
-			continue // 绑定名单引用了不存在的 poc 名（外置 binds 手写笔误），静默跳过
+		if p, ok := pocIndex[name]; ok {
+			selected = append(selected, p)
 		}
-		req := buildPocRequest(pocinfo.Target)
-		if req == nil {
-			return
-		}
-		lib.CheckMultiPoc(req, []*lib.Poc{p}, common.PocNum)
 	}
+	if len(selected) == 0 {
+		return
+	}
+	req := buildPocRequest(target)
+	if req == nil {
+		return
+	}
+	workers := len(selected)
+	if workers > 8 {
+		workers = 8
+	}
+	lib.CheckMultiPoc(req, selected, workers)
 }
 
 // alwaysPocNames 返回 yaml 标记 always: true 的 poc 名单（无条件全打型，如 .git 目录探测）。
@@ -75,6 +97,24 @@ func alwaysPocNames() (names []string) {
 		}
 	}
 	return
+}
+
+// AlwaysPocNames 导出包装（BL-WEB-027 web 批量任务三态选 POC 用；CLI 恒不调用）。
+func AlwaysPocNames() (names []string) {
+	return alwaysPocNames()
+}
+
+// BoundPocNames 导出包装：指纹产品名清单 → 绑定定向 POC 名单（BL-WEB-027 web 批量
+// 任务指纹定向用——资产已存 fingerprints 与 CLI 在线识别同源标准名，绑定键同命名空间；
+// CLI 恒不调用）。
+func BoundPocNames(frames []string) (names []string) {
+	return boundPocNames(frames)
+}
+
+// BuildPocRequest 导出包装：目标 URL → POC 基础请求（UA/Accept 头同 CLI 语义；
+// BL-WEB-027 web 批量任务逐目标构造用，DebugExecute 同源；CLI 恒不调用）。
+func BuildPocRequest(target string) *http.Request {
+	return buildPocRequest(target)
 }
 
 func Execute(PocInfo common.PocInfo) {

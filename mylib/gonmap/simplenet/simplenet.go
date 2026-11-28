@@ -8,6 +8,7 @@ import (
 	"net"
 	"regexp"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/killmonday/fscanx/common"
@@ -21,13 +22,37 @@ var BufPool = sync.Pool{
 	},
 }
 
-func init() {
+// DialFunc 拨号注入点签名（对齐 common.GetConn）。
+type DialFunc func(network, addr string, timeout time.Duration) (net.Conn, error)
 
+// dialHook 可选拨号注入点（零值=默认 common.GetConn 收口路径，CLI 行为零变化）。
+// web 任务侧（端口扫描 runner）经 SetDialHook 把 gonmap 探测流量接入任务级代理解析
+// dialer——对齐出口代理「驱动注入口」范式（不碰 common.Socks5Proxy 全局）。
+// atomic 存取：ScanTimeout 的内部探测 goroutine 可能活过任务生命周期（孤儿探针），
+// 并发读写无锁不安全；设置方仍须串行覆写（端口扫描任务同类型互斥保证），且**不恢复零值**——
+// 保留任务 ctx 已取消的钩子让孤儿探针快速失败，若清零则孤儿回落 common.GetConn 直连泄露真实出口。
+var dialHook atomic.Value // 存 DialFunc
+
+// SetDialHook 设置拨号注入点（web 任务启动时调用；串行覆写约束见上）。
+func SetDialHook(f DialFunc) { dialHook.Store(&f) }
+
+// HasDialHook 注入点是否生效（内核分支决策用，如 53 端口 DnsScan 的 UDP 直连在
+// 注入生效时禁用——UDP 无法经 TCP 代理，直连会泄露出口）。
+func HasDialHook() bool { return dialHook.Load() != nil }
+
+// Dial gonmap 全部网络出口的共用拨号入口：钩子优先，缺省走 common 收口。
+// gonmap 的整体超时兜底探测（type-nmap.go ScanTimeout）也走这里——web 任务侧
+// 钩子生效时兜底探测同样经任务代理，不泄露直连。
+func Dial(netloc string, duration time.Duration) (net.Conn, error) {
+	if f, ok := dialHook.Load().(*DialFunc); ok && f != nil {
+		return (*f)("tcp", netloc, duration)
+	}
+	return common.GetConn("tcp", netloc, duration)
 }
 
 func tcpSend(netloc string, data string, duration time.Duration) (string, bool) {
 	isOpen := false
-	conn, err := common.GetConn("tcp", netloc, duration)
+	conn, err := Dial(netloc, duration)
 	conn.SetDeadline(time.Now().Add(duration))
 
 	if conn != nil {
@@ -83,7 +108,7 @@ func tlsSend(netloc string, data string, duration time.Duration) (string, bool) 
 		MinVersion:         tls.VersionTLS10,
 	}
 
-	socksconn, err := common.GetConn("tcp", netloc, duration)
+	socksconn, err := Dial(netloc, duration)
 	if err != nil {
 		return "", isOpen
 	}

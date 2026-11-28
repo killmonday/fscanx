@@ -28,7 +28,7 @@ import (
 )
 
 var (
-	masscanStatusRe     = regexp.MustCompile(`^rate:\s*[0-9.]+-kpps,\s*[0-9.]+%\s*done,.*found=(\d+)`)
+	MasscanStatusRe     = regexp.MustCompile(`^rate:\s*[0-9.]+-kpps,\s*[0-9.]+%\s*done,.*found=(\d+)`)
 	masscanRangeRe      = regexp.MustCompile(`^(\d{1,3}(?:\.\d{1,3}){3})-(\d{1,3}(?:\.\d{1,3}){3})$`)
 	masscanShortRangeRe = regexp.MustCompile(`^(\d{1,3}\.\d{1,3}\.\d{1,3}\.)(\d{1,3})-(\d{1,3})$`)
 )
@@ -144,7 +144,7 @@ func runMasscanTargets(targetsFile string, targetCount int, keepTargets bool) er
 	}
 	start := time.Now()
 
-	bin, err := findMasscanBinary(common.MasscanPath, runtime.GOOS, runtime.GOARCH)
+	bin, err := FindMasscanBinary(common.MasscanPath, runtime.GOOS, runtime.GOARCH)
 	if err != nil {
 		return err
 	}
@@ -157,12 +157,12 @@ func runMasscanTargets(targetsFile string, targetCount int, keepTargets bool) er
 		defer os.Remove(excludeFile)
 	}
 
-	ports, err := normalizeMasscanPorts(common.PortsInput, common.NotScanPorts)
+	ports, err := NormalizeMasscanPorts(common.PortsInput, common.NotScanPorts)
 	if err != nil {
 		return err
 	}
 
-	extra, err := parseMasscanExtraArgs(common.MasscanArgs)
+	extra, err := ParseMasscanExtraArgs(common.MasscanArgs)
 	if err != nil {
 		return err
 	}
@@ -284,7 +284,7 @@ func parseMasscanStderr(r io.Reader, status *masscanStatus) {
 		if line == "" {
 			continue
 		}
-		if m := masscanStatusRe.FindStringSubmatch(line); m != nil {
+		if m := MasscanStatusRe.FindStringSubmatch(line); m != nil {
 			if n, err := strconv.ParseInt(m[1], 10, 64); err == nil {
 				status.Found = n
 			}
@@ -292,7 +292,7 @@ func parseMasscanStderr(r io.Reader, status *masscanStatus) {
 			common.UpdateProgress(status.Last)
 			continue
 		}
-		if looksLikeMasscanError(line) {
+		if LooksLikeMasscanError(line) {
 			status.addTail(line)
 		}
 	}
@@ -311,7 +311,7 @@ func splitMasscanStatusLine(data []byte, atEOF bool) (advance int, token []byte,
 	return 0, nil, nil
 }
 
-func looksLikeMasscanError(line string) bool {
+func LooksLikeMasscanError(line string) bool {
 	lower := strings.ToLower(line)
 	return strings.HasPrefix(line, "[-]") ||
 		strings.Contains(lower, "error") ||
@@ -335,7 +335,7 @@ func writeMasscanTargetFile(host, hostFile string) (string, int, error) {
 		}
 	}
 
-	targets, err := normalizeMasscanTargets(tokens)
+	targets, err := NormalizeMasscanTargets(tokens)
 	if err != nil {
 		return "", 0, err
 	}
@@ -355,7 +355,7 @@ func writeMasscanExcludeFile(noHosts string) (string, error) {
 	if len(tokens) == 0 {
 		return "", nil
 	}
-	excludes, err := normalizeMasscanTargets(tokens)
+	excludes, err := NormalizeMasscanTargets(tokens)
 	if err != nil {
 		return "", err
 	}
@@ -468,7 +468,7 @@ func splitMasscanTargetLine(line string) []string {
 	return out
 }
 
-func normalizeMasscanTargets(tokens []string) ([]string, error) {
+func NormalizeMasscanTargets(tokens []string) ([]string, error) {
 	seen := make(map[string]struct{})
 	var out []string
 	for _, token := range tokens {
@@ -591,7 +591,7 @@ func normalizeMasscanTargetToken(value string) ([]string, error) {
 	return out, nil
 }
 
-func normalizeMasscanPorts(raw, exclude string) (string, error) {
+func NormalizeMasscanPorts(raw, exclude string) (string, error) {
 	raw = strings.ReplaceAll(raw, "，", ",")
 	exclude = strings.ReplaceAll(exclude, "，", ",")
 
@@ -634,7 +634,7 @@ func normalizeMasscanPorts(raw, exclude string) (string, error) {
 	return strings.Join(parts, ","), nil
 }
 
-func parseMasscanExtraArgs(raw string) ([]string, error) {
+func ParseMasscanExtraArgs(raw string) ([]string, error) {
 	fields := strings.Fields(raw)
 	for _, field := range fields {
 		if common.IsMasscanManagedArg(field) {
@@ -644,7 +644,7 @@ func parseMasscanExtraArgs(raw string) ([]string, error) {
 	return fields, nil
 }
 
-func findMasscanBinary(userPath, goos, goarch string) (string, error) {
+func FindMasscanBinary(userPath, goos, goarch string) (string, error) {
 	if strings.TrimSpace(userPath) != "" {
 		abs, err := filepath.Abs(userPath)
 		if err != nil {
@@ -733,7 +733,7 @@ func findMasscanInDirs(dirs []string, goos, goarch string) (string, error) {
 			failures = append(failures, fmt.Sprintf("%s: %s", candidate.path, candidate.reason))
 			continue
 		}
-		if err := testMasscanBinary(candidate.path); err == nil {
+		if err := TestMasscanBinary(candidate.path); err == nil {
 			return candidate.path, nil
 		} else {
 			failures = append(failures, fmt.Sprintf("%s: %s; %v", candidate.path, candidate.reason, err))
@@ -748,10 +748,18 @@ type masscanCandidate struct {
 	reason string
 }
 
-func testMasscanBinary(path string) error {
+func TestMasscanBinary(path string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, path, "--version").CombinedOutput()
+	// 输出证据优先（BL-WEB-010 真机实测）：masscan 1.3.2 VS 编译版 --version 输出正常的
+	// 版本信息但退出码为 1——只要输出含 masscan 即视为可用，退出码不作判据（模块 03 文档
+	// 语义即「输出含 masscan 的胜出」）。真正的启动失败（DLL/Npcap 缺失、无法执行）没有
+	// 正常版本输出，仍走错误路径。
+	if strings.Contains(strings.ToLower(string(out)), "masscan version") ||
+		strings.Contains(strings.ToLower(string(out)), "masscan 1.") {
+		return nil
+	}
 	if err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == -1073741515 {
 			return fmt.Errorf("--version failed: exit code %d (missing DLL, install Npcap?)", exitErr.ExitCode())

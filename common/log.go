@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fatih/color"
@@ -18,13 +19,31 @@ var End int64
 
 // Results 带缓冲的结果队列：吸收终端打印/磁盘写的短时毛刺，避免背压直接传导到扫描 worker
 var Results = make(chan *string, 256)
-var LogSucTime int64
-var LogErrTime int64
+
+// BL-POC-013：原子化——POC 并发命中（CheckMultiPoc worker）多 goroutine 并发调
+// LogSuccess/LogError，裸 int64 全局 -race 必报 write/write（fscan 血统既有，回归锚
+// TestLogTimeGlobalsConcurrentNoRace 实证）。唯一消费点 LogError 的进度门控语义不变。
+var LogSucTime atomic.Int64
+var LogErrTime atomic.Int64
 var WaitTime int64
 var Silent bool
 var Nocolor bool
 var JsonOutput bool
 var LogWG sync.WaitGroup
+
+// ResultSink 可选结构化结果旁路（BL-BRUTE-001 弱口令任务化）：web 进程在弱口令任务
+// 执行窗口内注册，每条 LogSuccess 行（格式化后的最终文本）在 Results 发送前同步送达，
+// 供任务层解析插件文本结果（16 类插件的成功行格式各异，见 bruterunner.go 解析表）。
+// CLI 恒不注册（nil）零行为变化；注册方须自带 recover——sink panic 会中断 LogSuccess
+// 的 Results 发送并泄漏 LogWG 计数。窗口外必须置回 nil（避免串扰其他任务类型的输出）。
+var ResultSink func(line string)
+
+// MuteOutput 输出管道静音开关（BL-BRUTE-001）：置位时 SaveLog 仅消费并配对 LogWG
+// （Done 照常），不打印终端、不写 result.txt——web 进程弱口令窗口内插件输出改走
+// ResultSink 结构化旁路，web 终端与部署目录零污染。CLI 恒 false 零变化。
+// atomic 读写：SaveLog 常驻协程逐行读与任务窗口写并发（Silent/IsSave 为 bool 全局，
+// 直接写会与 SaveLog 读竞争——-race 实证，故新增原子开关而非注入既有全局）。
+var MuteOutput atomic.Bool
 
 type JsonText struct {
 	Type string `json:"type"`
@@ -33,19 +52,23 @@ type JsonText struct {
 
 func init() {
 	log.SetOutput(io.Discard)
-	LogSucTime = time.Now().Unix()
+	LogSucTime.Store(time.Now().Unix())
 	go SaveLog()
 }
 
 func LogSuccess(formatStr string, a ...any) {
 	LogWG.Add(1)
-	LogSucTime = time.Now().Unix()
+	LogSucTime.Store(time.Now().Unix())
+	var line string
 	if a != nil {
-		printStr := fmt.Sprintf(formatStr, a...)
-		Results <- &printStr
+		line = fmt.Sprintf(formatStr, a...)
 	} else {
-		Results <- &formatStr
+		line = formatStr
 	}
+	if ResultSink != nil {
+		ResultSink(line)
+	}
+	Results <- &line
 }
 
 func SaveLog() {
@@ -60,6 +83,10 @@ func SaveLog() {
 	redStyle := color.New(color.FgRed)
 
 	for result := range Results {
+		if MuteOutput.Load() { // 静音窗口：仅消费配对，不打印不落盘（BL-BRUTE-001）
+			LogWG.Done()
+			continue
+		}
 		if fl == nil && IsSave {
 			fl, ferr = os.OpenFile(Outputfile, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0666)
 			if ferr != nil {
@@ -196,9 +223,9 @@ func WriteFile(result string, fl *os.File) {
 func LogError(errinfo interface{}) {
 	if WaitTime == 0 {
 		//fmt.Printf("已完成 %v/%v %v \n", End, Num, errinfo)
-	} else if (time.Now().Unix()-LogSucTime) > WaitTime && (time.Now().Unix()-LogErrTime) > WaitTime {
+	} else if (time.Now().Unix()-LogSucTime.Load()) > WaitTime && (time.Now().Unix()-LogErrTime.Load()) > WaitTime {
 		//fmt.Printf("已完成 %v/%v %v \n", End, Num, errinfo)
-		LogErrTime = time.Now().Unix()
+		LogErrTime.Store(time.Now().Unix())
 	}
 }
 

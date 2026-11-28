@@ -822,3 +822,52 @@ func TestDirScanEndToEnd(t *testing.T) {
 		}
 	}
 }
+
+// TestFlushDrainedSitesLockedOrphan 收割兜底确定性锚（BL-DIR-004 reviewer L-3）：取消
+// 标记把 idx 推到 len 后，站点的最后一个任务早已 complete（当时未 drained）——若无
+// flushDrainedSitesLocked，聚合命中随会话结束丢失。构造 drained+未 flush 的站点，
+// 直接验证收割交付与聚合器释放。
+func TestFlushDrainedSitesLockedOrphan(t *testing.T) {
+	dirTestSetup(t, []string{"/aaa"})
+	var delivered []dirHit
+	DirHitSink = func(url string, status int, title string, fps []string) {
+		delivered = append(delivered, dirHit{url: url, status: status, title: title, fps: strings.Join(fps, ", ")})
+	}
+	t.Cleanup(func() { DirHitSink = nil })
+
+	s := &dirSite{
+		url:   "http://stub",
+		idx:   len(dirPaths), // 取消标记后的 drained 形态
+		seeds: map[string]struct{}{},
+		seen:  map[string]struct{}{},
+		hits:  []dirHit{{url: "http://stub/aaa", status: 200, title: "X", fps: "P1"}},
+	}
+	dirSched.mu.Lock()
+	dirSched.sites = []*dirSite{s}
+	dirSched.sealed = true
+	deliveries, lines := dirSched.flushDrainedSitesLocked()
+	totalFinds := dirSched.totalFinds
+	dirSched.mu.Unlock()
+
+	if len(deliveries) != 1 || deliveries[0].url != "http://stub/aaa" {
+		t.Fatalf("孤儿命中应收割 1 条，got %v", deliveries)
+	}
+	if len(lines) != 1 {
+		t.Fatalf("CLI 文本行应 1 条，got %d", len(lines))
+	}
+	// 模拟 run() 退出分支的锁外 sink 调用（flush 只返回交付物，sink 由调用方触发）
+	for _, dv := range deliveries {
+		DirHitSink(dv.url, dv.status, dv.title, splitFps(dv.fps))
+	}
+	if len(delivered) != 1 || delivered[0].url != "http://stub/aaa" {
+		t.Fatalf("sink 应交付 1 条，got %v", delivered)
+	}
+	if totalFinds != 1 {
+		t.Fatalf("totalFinds 应 1，got %d", totalFinds)
+	}
+	dirSched.mu.Lock()
+	defer dirSched.mu.Unlock()
+	if s.hits != nil || s.seeds != nil {
+		t.Fatal("收割后聚合器应释放")
+	}
+}

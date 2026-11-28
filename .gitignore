@@ -10,6 +10,7 @@ release/*
 result*
 *.7z
 *.jpg
+!web/apps/admin/src/assets/**/*.jpg
 *.xml
 *.xlsx
 .idea
@@ -22,6 +23,8 @@ fx
 qqwry.dat
 masscan_linux
 .claude/skills/project-control-plane/scripts/__pycache__/check-sync.cpython-310.pyc
+data/js
+data/probe
 
 # fscanx-web 前端（vue-element-plus-admin monorepo，BL-FOC-004 前端重做）
 web/node_modules/
@@ -43,3 +46,9 @@ fscanx-web.exe~
 plans/*.tmp.yaml
 plans/old-*.yaml
 binds.db.migrated
+fscanx.db*
+
+web-crash.log
+
+# pnpm 递归构建副产物（build:admin 触发 packages 构建输出）
+web/packages/*/dist/

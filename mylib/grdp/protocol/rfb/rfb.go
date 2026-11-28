@@ -263,7 +263,7 @@ func (fc *RFBConn) recvServerOrder(s []byte, err error) {
 	case 3:
 		core.StartReadBytes(7, fc, fc.recvServerCutTextHeader)
 	default:
-		glog.Errorf("Unknown message type %s", packetType)
+		glog.Errorf("Unknown message type %d", packetType)
 	}
 
 }
@@ -414,7 +414,9 @@ func (fb *RFB) Connect() error {
 }
 
 func (fb *RFB) recvProtocolVersion(version string) {
-	if version != RFB003003 || version != RFB003007 || version != RFB003008 {
+	// vet suspect or 修正（BL-BLD-002）：|| 恒真——无条件回落 3.8；协议语义（RFC 6143
+	// 版本协商）为回显服务器版本、非三个合法版本才回落
+	if version != RFB003003 && version != RFB003007 && version != RFB003008 {
 		version = RFB003008
 	}
 	glog.Infof("version:%s", version)

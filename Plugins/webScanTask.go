@@ -66,6 +66,87 @@ var BufBuildPool = sync.Pool{
 	},
 }
 
+// FormatCertInfo TLS 证书信息拼装（BL-WEB-012 自 DoWebScan 内联提炼，CLI/web 探测两侧共用单一事实源）：
+// Subject 值 + Domain=DNSNames + Issuser=Issuer 逗号连接，换行折叠为下划线；无对端证书返回空。
+func FormatCertInfo(TLS *tls.ConnectionState) string {
+	raw := GetCertRaw(TLS)
+	if raw == "" {
+		return ""
+	}
+	var certStr = strings.Builder{}
+	subject := ""
+	domainStr := "Domain="
+	issuser := "Issuser="
+	// 提取subject
+	if index := strings.Index(raw, "Subject"); index != -1 {
+		if len(raw) >= index+9 {
+			tmp := raw[index+9:]
+			endIndex := strings.Index(tmp, "\r\n")
+			if endIndex != -1 {
+				subject += tmp[:endIndex]
+			}
+		}
+	}
+	// 提取域名
+	if index := strings.Index(raw, "DNSNames"); index != -1 {
+		tmp := raw[index+10:]
+		endIndex := strings.Index(tmp, "\r\n")
+		if endIndex != -1 {
+			domainStr += tmp[:endIndex]
+		}
+	}
+	// 提取颁发者信息
+	if index := strings.Index(raw, "Issuer"); index != -1 {
+		tmp := raw[index+9:]
+		endIndex := strings.Index(tmp, "\r\n")
+		if endIndex != -1 {
+			issuser += tmp[:endIndex]
+		}
+	}
+	isFirst := true
+	if len(subject) > 0 {
+		certStr.WriteString(subject)
+		isFirst = false
+	}
+	if len(domainStr) > 7 {
+		if isFirst {
+			certStr.WriteString(domainStr)
+			isFirst = false
+		} else {
+			certStr.WriteString("," + domainStr)
+		}
+	}
+	if len(issuser) > 8 {
+		if isFirst {
+			certStr.WriteString(issuser)
+		} else {
+			certStr.WriteString("," + issuser)
+		}
+	}
+	out := strings.ReplaceAll(certStr.String(), "\n", "_")
+	return strings.ReplaceAll(out, "\r", "_")
+}
+
+// CleanCopyright 版权信息清洗（BL-WEB-012 自 DoWebScan 内联提炼，CLI/web 探测两侧共用单一事实源）：
+// 去 版权所有/Copyright/全角冒号/All Rights Reserved/备案号/方括号，漏→_，按字节截断 69。
+func CleanCopyright(s string) string {
+	if s == "" {
+		return ""
+	}
+	s = strings.Replace(s, "版权所有", "", 1)
+	s = strings.Replace(s, "Copyright", "", 1)
+	s = strings.Replace(s, "：", "", 1)
+	s = strings.ReplaceAll(s, "All Rights Reserved", "")
+	s = strings.Replace(s, "备案号", "", 1)
+	s = strings.ReplaceAll(s, "[", "")
+	s = strings.ReplaceAll(s, "]", "")
+	s = strings.Replace(s, "漏", "_", 1)
+	if len(s) > 69 {
+		s = s[:69]
+	}
+	return s
+}
+
 func ExtractTitleAndICP(htmlBytes []byte) (title string, icp string, copyright string, jumpUrl string) {
 	// 从html字节流中提取 标题 和 ICP 备案号（基于html.Tokenizer）
 	z := html.NewTokenizer(bytes.NewReader(htmlBytes))
@@ -250,7 +331,7 @@ func WebScanController(targetInfo *common.HostInfo) error {
 	}()
 	if common.Scantype == "webpoc" {
 		//仅PoC扫描。用户设置扫描类型是poc扫描，仅做poc扫描
-		ensureURL(targetInfo) // BL-POC-001：非 URL 输入路径构造 Url，防 PocScan 空 Url 越界 panic
+		ensureURL(targetInfo)            // BL-POC-001：非 URL 输入路径构造 Url，防 PocScan 空 Url 越界 panic
 		detectProductsSilent(targetInfo) // BL-POC-003：先静默取首页指纹，供智能定向（无命中不打）
 		PocScan.PocScan(targetInfo)
 		return nil
@@ -531,83 +612,9 @@ func DoWebScan(targetInfo *common.HostInfo, scanType int, firstUrl string) (erro
 	// 该信号经 WebScanWorker 作为目录扫描注册门槛（根路径都拿不到完整 body 的
 	// 站点，目录路径必然同样超时）——err 本身维持既有忽略语义，不影响首页输出
 
-	// 如果是https网站，获取证书信息
+	// 如果是https网站，获取证书信息（拼装提炼为 FormatCertInfo：web 维护端探测复用同源，BL-WEB-012）
 	if len(targetInfo.Url) >= 5 && targetInfo.Url[:5] == "https" {
-		var certStr = strings.Builder{}
-		certInfo = GetCertRaw(resp.TLS)
-		subject := ""
-		domainStr := "Domain="
-		issuser := "Issuser="
-		if certInfo != "" {
-			// 提取subject
-			if index := strings.Index(certInfo, "Subject"); index != -1 {
-				if len(certInfo) >= index+9 {
-					tmp := certInfo[index+9:]
-					endIndex := strings.Index(tmp, "\r\n")
-					if endIndex != -1 {
-						subject += tmp[:endIndex]
-					}
-				}
-
-			}
-			// 提取域名
-			if index := strings.Index(certInfo, "DNSNames"); index != -1 {
-				tmp := certInfo[index+10:]
-				endIndex := strings.Index(tmp, "\r\n")
-				if endIndex != -1 {
-					domainStr += tmp[:endIndex]
-				}
-			}
-
-			// 提取颁发者信息
-			if index := strings.Index(certInfo, "Issuer"); index != -1 {
-				tmp := certInfo[index+9:]
-				endIndex := strings.Index(tmp, "\r\n")
-				if endIndex != -1 {
-					issuser += tmp[:endIndex]
-				}
-			}
-			var isFirst bool = true
-			if len(subject) > 0 {
-				certStr.WriteString(subject)
-				isFirst = false
-			}
-			if len(domainStr) > 7 {
-				if isFirst {
-					certStr.WriteString(domainStr)
-					isFirst = false
-				} else {
-					certStr.WriteString("," + domainStr)
-				}
-			}
-			if len(issuser) > 8 {
-				if isFirst {
-					certStr.WriteString(issuser)
-					isFirst = false
-				} else {
-					certStr.WriteString("," + issuser)
-				}
-			}
-
-			certInfo = strings.ReplaceAll(certStr.String(), "\n", "_")
-			certInfo = strings.ReplaceAll(certInfo, "\r", "_")
-			/*
-				cert_info content like this:
-
-				SignatureAlgorithm: SHA256-RSA
-				PublicKeyAlgorithm: RSA
-				Version: 3
-				SerialNumber: 4183520561172206966195670189914676379
-				Issuer: CN=TrustAsia TLS RSA CA,OU=Domain Validated SSL,O=TrustAsia Technologies\, Inc.,C=CN
-				Subject: CN=hbsd.top
-				NotBefore: 2023-06-19 00:00:00 +0000 UTC
-				NotAfter: 2024-06-18 23:59:59 +0000 UTC
-				MaxPathLen: -1
-				OCSPServer: http://statuse.digitalcertvalidation.com
-				IssuingCertificateURL: http://cacerts.digitalcertvalidation.com/TrustAsiaTLSRSACA.crt
-				DNSNames: hbsd.top; www.hbsd.top
-			*/
-		}
+		certInfo = FormatCertInfo(resp.TLS)
 	}
 	// 解析 favicon 候选（零 IO：body 已在内存，tokenizer 微秒级；候选随行携带，供链尾探测，BL-FP-005）
 	if pageURL, perr := url.Parse(targetInfo.Url); perr == nil {
@@ -625,19 +632,7 @@ func DoWebScan(targetInfo *common.HostInfo, scanType int, firstUrl string) (erro
 			reurl = baseURL + "/" + reurl
 		}
 	}
-	if copyRight != "" {
-		copyRight = strings.Replace(copyRight, "版权所有", "", 1)
-		copyRight = strings.Replace(copyRight, "Copyright", "", 1)
-		copyRight = strings.Replace(copyRight, "：", "", 1)
-		copyRight = strings.ReplaceAll(copyRight, "All Rights Reserved", "")
-		copyRight = strings.Replace(copyRight, "备案号", "", 1)
-		copyRight = strings.ReplaceAll(copyRight, "[", "")
-		copyRight = strings.ReplaceAll(copyRight, "]", "")
-		copyRight = strings.Replace(copyRight, "漏", "_", 1)
-		if len(copyRight) > 69 {
-			copyRight = copyRight[:69]
-		}
-	}
+	copyRight = CleanCopyright(copyRight) // 清洗提炼为 CleanCopyright：web 维护端探测复用同源（BL-WEB-012）
 	//如果是初次扫描/跳转url扫描：进行资产识别、标题提取、跳转url提取等
 	if reurl == "" {
 		redirURL, err1 := resp.Location() // 通过http头部location尝试获取跳转

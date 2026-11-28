@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/killmonday/fscanx/common"
+	"github.com/killmonday/fscanx/mylib/gonmap/simplenet"
 	"github.com/miekg/dns"
 )
 
@@ -69,7 +70,8 @@ func (n *Nmap) ScanTimeout(ip string, port int, timeout time.Duration, single_pr
 	case <-ctx.Done():
 		// 此处是达到了总体探测超时时间，由于之前的逻辑没有设计和回传中间探测的端口开放状态，所以这里重新探测一次tcp端口开放，未来有时间可以去掉这一步，把中间状态回传，就不用浪费一次tcp等待时间
 		netloc := fmt.Sprintf("%s:%d", ip, port)
-		conn, _ := common.GetConn("tcp", netloc, single_probe_timeout)
+		// 兜底探测走 simplenet.Dial（DialHook 注入口）：web 任务侧经任务代理出口，不泄露直连
+		conn, _ := simplenet.Dial(netloc, single_probe_timeout)
 		if conn != nil {
 			defer conn.Close()
 			if common.IsValidSocks5 == false {
@@ -217,7 +219,9 @@ func (n *Nmap) getResponse(host string, port int, tls bool, timeout time.Duratio
 			//fmt.Printf("[CRITICAL] getResponse panic: %v\n", r)
 		}
 	}()
-	if port == 53 {
+	if port == 53 && !simplenet.HasDialHook() {
+		// DnsScan 走 miekg/dns 的 UDP 直连，不经 simplenet 拨号收口——拨号注入生效
+		// （web 代理任务）时禁用该捷径改走常规 TCP 探针，防 UDP 直连泄露真实出口
 		if DnsScan(host, port) {
 			return Matched, &dnsResponse
 		} else {

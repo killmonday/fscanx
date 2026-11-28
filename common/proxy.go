@@ -1,6 +1,7 @@
 package common
 
 import (
+	"context"
 	"errors"
 	proxy2 "github.com/killmonday/fscanx/mylib/proxy"
 	"net"
@@ -62,7 +63,10 @@ func GetConn(network, address string, timeout time.Duration) (net.Conn, error) {
 	}
 }
 
-func GetProxyDialer() interface{} {
+// GetProxyDialer 返回统一 Dial 接口的拨号器：socks5 配置时经代理（带握手超时），否则直连；
+// socks5 地址解析失败回退直连——旧实现该分支返回 nil，消费方类型断言全落空，dialFunc 为 nil
+// 时调用即 panic（BL-PRX-002 收紧返回类型并消除该缺口）。
+func GetProxyDialer() proxy2.Dialer {
 	if Socks5Proxy == "" {
 		local_ip := "0.0.0.0"
 		if Iface != "" {
@@ -72,19 +76,56 @@ func GetProxyDialer() interface{} {
 		if net_ip == nil {
 			net_ip = net.ParseIP("0.0.0.0")
 		}
-		local_addr := &net.UDPAddr{
-			IP: net_ip, // 替换为你想要使用的本地IP地址
+		// TCPAddr：旧代码此处误用 UDPAddr（历史 copy-paste 缺陷）——Go 1.20 net/dial.go 对
+		// TCP 拨号遇 UDPAddr hint 无条件报 mismatched local address type；因旧 ftp 断言路径
+		// 从未真执行而被掩盖，收口激活后由 reviewer 实证击穿（BL-PRX-002 修复）
+		local_addr := &net.TCPAddr{
+			IP: net_ip,
 		}
 		dialer := net.Dialer{Timeout: time.Duration(TcpTimeout) * time.Second, LocalAddr: local_addr}
-		return dialer
+		return netDialerWrap{nd: &dialer}
 	} else {
 		forward := &net.Dialer{Timeout: time.Duration(TcpTimeout) * time.Second}
 		dialer, err := Socks5Dailer(forward)
 		if err != nil {
-			return nil
+			return netDialerWrap{nd: forward} // 解析失败回退直连，不再返回 nil
 		}
-		return dialer
+		return timeoutProxyDialer{d: dialer, timeout: time.Duration(TcpTimeout) * time.Second}
 	}
+}
+
+// dialSocks5WithTimeout 对 socks5 拨号统一施加 ctx 超时。socks5 客户端握手读默认无 deadline
+// （mylib/socks 仅在 ctx 带 deadline 时设置，而 Dial() 入口传 Background），半死代理（TCP 可连、
+// 握手不回包）会永久挂死调用方——经 ContextDialer 断言让握手阶段纳入超时管控（BL-PRX-001）。
+// timeout<=0 时取 5s 硬上限：拨号绝不允许无限期阻塞扫描循环。
+func dialSocks5WithTimeout(d proxy2.Dialer, network, address string, timeout time.Duration) (net.Conn, error) {
+	if timeout <= 0 {
+		timeout = 5 * time.Second
+	}
+	if cd, ok := d.(proxy2.ContextDialer); ok {
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		return cd.DialContext(ctx, network, address)
+	}
+	return d.Dial(network, address)
+}
+
+// timeoutProxyDialer 包装 socks5 dialer 使 Dial() 也带握手超时——GetProxyDialer 的消费方
+// （如 mylib/ftp）走 proxy.Dialer 接口的 Dial()，包一层让它们同样获得反卡死保障。
+type timeoutProxyDialer struct {
+	d       proxy2.Dialer
+	timeout time.Duration
+}
+
+func (w timeoutProxyDialer) Dial(network, address string) (net.Conn, error) {
+	return dialSocks5WithTimeout(w.d, network, address, w.timeout)
+}
+
+// netDialerWrap 让 *net.Dialer 满足 proxy.Dialer 接口（Dial 经 DialContext，保留超时语义）。
+type netDialerWrap struct{ nd *net.Dialer }
+
+func (w netDialerWrap) Dial(network, address string) (net.Conn, error) {
+	return w.nd.DialContext(context.Background(), network, address)
 }
 
 // WrapperTCP 建立连接返回conn
@@ -122,7 +163,7 @@ func WrapperTCP(network, address string, dia *net.Dialer) (net.Conn, error) {
 		if err != nil {
 			return nil, err
 		}
-		conn, err = dailer.Dial(network, address)
+		conn, err = dialSocks5WithTimeout(dailer, network, address, dia.Timeout)
 		if err != nil {
 			//fmt.Println(err)
 			if conn != nil {
@@ -157,7 +198,7 @@ func WrapperTCP(network, address string, dia *net.Dialer) (net.Conn, error) {
 			}
 			//目标端口真的开放。重新建立一个新连接并返回
 			conn.Close()
-			conn, err = dailer.Dial(network, address)
+			conn, err = dialSocks5WithTimeout(dailer, network, address, dia.Timeout)
 			if err != nil {
 				if conn != nil {
 					conn.Close()

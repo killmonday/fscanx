@@ -142,6 +142,28 @@ func parseIP(ip string) []string {
 		return parseIP("172.16.0.0/12")
 	case ip == "10":
 		return parseIP("10.0.0.0/8")
+	//URL 形态（scheme://host[:port]，BL-WEB-013 用户授权新增）：提取扫描目标 host
+	//（IPv4 直接返回；域名 host 与域名分支同语义——IsParseDomain 门控 LookupHost）；
+	//URL 显式端口在 -h 语义下丢弃（扫描端口来自 -p），必须在 CIDR 分支之前判断
+	//（URL 含 "/" 会被其吞掉）
+	case strings.Contains(ip, "://"):
+		if u, uerr := url.Parse(ip); uerr == nil && u.Host != "" {
+			host := u.Hostname()
+			if RegIP.MatchString(host) {
+				return []string{host}
+			}
+			if IsParseDomain {
+				addrs, lerr := LookupHost(host)
+				if lerr == nil {
+					for _, addr := range addrs {
+						if RegIP.MatchString(addr) {
+							return []string{addr}
+						}
+					}
+				}
+			}
+		}
+		return nil
 	//解析 /24 /16 /8 /xxx 等
 	case strings.Contains(ip, "/"):
 		return parseCidr2Range(ip)
@@ -185,6 +207,46 @@ func parseSingleIPWithChan(hostStr string, returnCh chan<- string, ipOnly bool) 
 		return
 	case hostStr == "10":
 		parseSingleIPWithChan("10.0.0.0/8", returnCh, ipOnly)
+		return
+	//URL 形态（BL-WEB-013 用户授权新增）：提取 host；显式端口→输出 host:port（单条，
+	//管线下游按 host:port 精确扫描）；无显式端口→host 走域名/IP 同语义输出
+	case strings.Contains(hostStr, "://"):
+		u, uerr := url.Parse(hostStr)
+		if uerr != nil || u.Host == "" {
+			return
+		}
+		host := u.Hostname()
+		if p := u.Port(); p != "" {
+			if RegIP.MatchString(host) {
+				returnCh <- fmt.Sprintf("%s:%s", host, p)
+			} else {
+				addrs, lerr := LookupHost(host)
+				if lerr != nil {
+					return
+				}
+				for _, addr := range addrs {
+					if RegIP.MatchString(addr) {
+						returnCh <- fmt.Sprintf("%s:%s", addr, p)
+						return
+					}
+				}
+			}
+			return
+		}
+		if RegIP.MatchString(host) {
+			parseSingleIPWithChan(host, returnCh, ipOnly)
+			return
+		}
+		addrs, lerr := LookupHost(host)
+		if lerr != nil {
+			return
+		}
+		for _, addr := range addrs {
+			if RegIP.MatchString(addr) {
+				parseSingleIPWithChan(addr, returnCh, ipOnly)
+				return
+			}
+		}
 		return
 	//解析 /24 /16 /8 /xxx 等
 	case strings.Contains(hostStr, "/"):

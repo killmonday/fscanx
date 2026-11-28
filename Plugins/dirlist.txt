@@ -8,6 +8,7 @@
 /webmin
 /wui/index.html
 /ecology
+/website
 /webroot/decision/login
 /webroot/ReportServer
 /WebReport/ReportServer
@@ -73,4 +74,10 @@
 /SmartOA
 /wui/
 /portal
+/ss-admin
 /web/database/selector
+/jmreport/list
+/jmreport/userinfo
+/auth/c/doLogin
+/ureport/preview
+/view/

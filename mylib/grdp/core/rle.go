@@ -250,7 +250,7 @@ func decompress1(output *[]uint8, width, height int, input []uint8, size int) bo
 				}, &count, &x, width)
 				break
 			default:
-				glog.Debug("bitmap opcode 0x%x\n", opcode)
+				glog.Debugf("bitmap opcode 0x%x\n", opcode)
 				return false
 			}
 		}
@@ -468,7 +468,7 @@ func decompress2(output *[]uint8, width, height int, input []uint8, size int) bo
 				}, &count, &x, width)
 				break
 			default:
-				glog.Debug("bitmap opcode 0x%x\n", opcode)
+				glog.Debugf("bitmap opcode 0x%x\n", opcode)
 				return false
 			}
 		}
@@ -690,7 +690,7 @@ func decompress2(output *[]uint8, width, height int, input []uint8, size int) bo
 //				}, &count, &x, width)
 //				break
 //			default:
-//				glog.Debug("bitmap opcode 0x%x\n", opcode)
+//				glog.Debugf("bitmap opcode 0x%x\n", opcode)
 //				return false
 //			}
 //		}
@@ -943,7 +943,7 @@ func decompress3(output *[]uint8, width, height int, input []uint8, size int) bo
 				}, &count, &x, width)
 				break
 			default:
-				glog.Debug("bitmap opcode 0x%x\n", opcode)
+				glog.Debugf("bitmap opcode 0x%x\n", opcode)
 				return false
 			}
 		}
@@ -1086,7 +1086,7 @@ func Decompress(input []uint8, width, height int, Bpp int) []uint8 {
 	case 4:
 		decompress4(&output, width, height, input, size)
 	default:
-		glog.Debug("Bpp %d\n", Bpp)
+		glog.Debugf("Bpp %d\n", Bpp)
 	}
 
 	return output

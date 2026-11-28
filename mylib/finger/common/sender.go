@@ -3,6 +3,7 @@ package common
 import (
 	"crypto/tls"
 	"fmt"
+	fcommon "github.com/killmonday/fscanx/common"
 	"net"
 	"strconv"
 	"strings"
@@ -50,7 +51,8 @@ func (d *DefaultServiceSender) Send(host string, portStr string, data []byte, ne
 
 // sendTCP 发送TCP数据
 func (d *DefaultServiceSender) sendTCP(target string, data []byte) ([]byte, error) {
-	conn, err := net.DialTimeout("tcp", target, d.timeout)
+	// 拨号经统一收口（socks5 生效，BL-PRX-002）；收口设置的连接期 deadline 由下方读写下文覆盖
+	conn, err := fcommon.WrapperTCP("tcp", target, &net.Dialer{Timeout: d.timeout})
 	if err != nil {
 		return nil, err
 	}
@@ -89,15 +91,32 @@ func (d *DefaultServiceSender) sendTCP(target string, data []byte) ([]byte, erro
 
 // sendTLS 发送TLS数据
 func (d *DefaultServiceSender) sendTLS(target string, data []byte) ([]byte, error) {
-	conn, err := tls.DialWithDialer(&net.Dialer{
-		Timeout: d.timeout,
-	}, "tcp", target, &tls.Config{
-		InsecureSkipVerify: true,
-	})
+	// 拨号经统一收口（socks5 生效，BL-PRX-002），TLS 在收口连接之上握手；
+	// 握手期 deadline 对齐 tls.DialWithDialer 语义，完成后清除交由下方读写下文设置
+	rawConn, err := fcommon.WrapperTCP("tcp", target, &net.Dialer{Timeout: d.timeout})
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
+	defer rawConn.Close()
+	// ServerName 推导对齐 stdlib dial 语义：域名目标发 SNI（IP 目标不发）——
+	// tls.DialWithDialer 原本以目标 host 填充 ServerName，恒不发送会拿到默认虚拟主机响应
+	// （reviewer MEDIUM-2）
+	host, _, splitErr := net.SplitHostPort(target)
+	if splitErr != nil {
+		host = target
+	}
+	tlsConf := &tls.Config{InsecureSkipVerify: true}
+	if net.ParseIP(host) == nil {
+		tlsConf.ServerName = host
+	}
+	conn := tls.Client(rawConn, tlsConf)
+	if err := conn.SetDeadline(time.Now().Add(d.timeout)); err != nil {
+		return nil, err
+	}
+	if err := conn.Handshake(); err != nil {
+		return nil, err
+	}
+	_ = conn.SetDeadline(time.Time{})
 
 	// 发送数据
 	if len(data) > 0 {
@@ -132,6 +151,7 @@ func (d *DefaultServiceSender) sendTLS(target string, data []byte) ([]byte, erro
 
 // sendUDP 发送UDP数据
 func (d *DefaultServiceSender) sendUDP(target string, data []byte) ([]byte, error) {
+	// UDP 无法经 socks5 CONNECT 隧道，维持直连（BL-PRX-002 明示边界）
 	conn, err := net.DialTimeout("udp", target, d.timeout)
 	if err != nil {
 		return nil, err

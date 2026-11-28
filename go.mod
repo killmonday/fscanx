@@ -4,14 +4,15 @@ go 1.20
 
 require (
 	github.com/C-Sto/goWMIExec v0.0.1-deva.0.20210704154847-b8ebd6464a06
+	github.com/PuerkitoBio/goquery v1.8.0
 	github.com/chainreactors/logs v0.0.0-20250312104344-9f30fa69d3c9
 	github.com/chainreactors/utils v0.0.0-20250831165528-f06246b0f311
 	github.com/chainreactors/words v0.0.0-20241002061906-25d8893158d9
 	github.com/denisenkom/go-mssqldb v0.12.2
-	github.com/devchat-ai/gopool v0.6.2
 	github.com/dlclark/regexp2 v1.11.5
 	github.com/facebookincubator/nvdtools v0.1.5
 	github.com/fatih/color v1.13.0
+	github.com/go-rod/rod v0.116.0 // 锁定：v0.116.1 起 go directive 1.21，本仓冻结 go1.20（模块 16 决策，勿误升级）
 	github.com/go-sql-driver/mysql v1.6.0
 	github.com/google/cel-go v0.13.0
 	github.com/hashicorp/go-multierror v1.1.1
@@ -43,6 +44,16 @@ require (
 )
 
 require (
+	github.com/andybalholm/cascadia v1.3.1 // indirect
+	github.com/google/go-cmp v0.5.9 // indirect
+	github.com/ysmood/fetchup v0.2.3 // indirect
+	github.com/ysmood/goob v0.4.0 // indirect
+	github.com/ysmood/got v0.34.1 // indirect
+	github.com/ysmood/gson v0.7.3 // indirect
+	github.com/ysmood/leakless v0.8.0 // indirect
+)
+
+require (
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/hashicorp/golang-lru/v2 v2.0.7 // indirect
@@ -62,7 +73,7 @@ require (
 	github.com/antlr/antlr4/runtime/Go/antlr v1.4.10 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/bits-and-blooms/bitset v1.24.3 // indirect
-	github.com/bits-and-blooms/bloom/v3 v3.7.1 // indirect
+	github.com/bits-and-blooms/bloom/v3 v3.7.1
 	github.com/buger/jsonparser v1.1.1 // indirect
 	github.com/chainreactors/files v0.0.0-20231102192550-a652458cee26 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect

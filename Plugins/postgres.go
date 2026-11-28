@@ -1,13 +1,11 @@
 package Plugins
 
 import (
-	"database/sql"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/killmonday/fscanx/common"
-	_ "github.com/lib/pq"
 )
 
 func PostgresScan(info *common.HostInfo) (tmperr error) {
@@ -44,17 +42,14 @@ func PostgresScan(info *common.HostInfo) (tmperr error) {
 func PostgresConn(info *common.HostInfo, user string, pass string) (flag bool, err error) {
 	flag = false
 	Host, Port, Username, Password := info.Host, info.Ports, user, pass
-	dataSourceName := fmt.Sprintf("postgres://%v:%v@%v:%v/%v?sslmode=%v", Username, Password, Host, Port, "postgres", "disable")
-	db, err := sql.Open("postgres", dataSourceName)
-	if err == nil {
-		db.SetConnMaxLifetime(time.Duration(common.TcpTimeout) * time.Second)
-		defer db.Close()
-		err = db.Ping()
-		if err == nil {
-			result := fmt.Sprintf("[+] Postgres:%v:%v:%v %v", Host, Port, Username, Password)
-			common.LogSuccess(result)
-			flag = true
-		}
+	dataSourceName := fmt.Sprintf("postgres://%v:%v@%v:%v/%v?sslmode=%v&connect_timeout=%v", Username, Password, Host, Port, "postgres", "disable", common.TcpTimeout)
+	db := openPostgresDB(dataSourceName)
+	db.SetConnMaxLifetime(time.Duration(common.TcpTimeout) * time.Second)
+	defer db.Close()
+	if err = db.Ping(); err == nil {
+		result := fmt.Sprintf("[+] Postgres:%v:%v:%v %v", Host, Port, Username, Password)
+		common.LogSuccess(result)
+		flag = true
 	}
 	return flag, err
 }

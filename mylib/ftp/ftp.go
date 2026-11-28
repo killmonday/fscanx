@@ -9,7 +9,6 @@ import (
 	"crypto/tls"
 	"errors"
 	"github.com/killmonday/fscanx/common"
-	"golang.org/x/net/proxy"
 	"io"
 	"net"
 	"net/textproto"
@@ -143,21 +142,19 @@ func Dial(addr string, options ...DialOption) (*ServerConn, error) {
 				}
 				return tlsDialer.DialContext(ctx, network, addr)
 			}
-		} else {
+		} else if common.Socks5Proxy != "" {
 			//fmt.Println("[debug] dialFunc set to tcp dial!")
-			proxyDial := common.GetProxyDialer()
-			if d, ok := proxyDial.(net.Dialer); ok {
-				//do.dialer = d
-				d.Timeout = DefaultDialTimeout
-				dialFunc = func(network, address string) (net.Conn, error) {
-					return do.dialer.DialContext(ctx, network, addr)
-				}
-			} else if d, ok := proxyDial.(proxy.Dialer); ok {
-				dialFunc = func(network, address string) (net.Conn, error) {
-					return d.Dial(network, addr)
-				}
+			// BL-PRX-002：代理场景经统一收口 Dial 接口（socks5 带握手超时；解析失败回退直连）
+			d := common.GetProxyDialer()
+			dialFunc = func(network, address string) (net.Conn, error) {
+				return d.Dial(network, addr)
 			}
-
+		} else {
+			// 直连：尊重调用方注入的拨号器（DialWithDialer 契约，TestDialWithDialer 回归锚），
+			// 与旧行为等价（旧直连分支同样使用 do.dialer）
+			dialFunc = func(network, address string) (net.Conn, error) {
+				return do.dialer.DialContext(ctx, network, addr)
+			}
 		}
 	}
 
@@ -565,34 +562,17 @@ func (c *ServerConn) openDataConn() (net.Conn, error) {
 	}
 
 	addr := net.JoinHostPort(host, strconv.Itoa(port))
-	proxyDial := common.GetProxyDialer()
-	if c.options.dialFunc != nil {
-		//fmt.Println("[debug] dialFunc is not null!", "target:", addr)
-		if d, ok := proxyDial.(net.Dialer); ok {
-			//fmt.Println("[debug] dialFunc set to net dialer!", "target:", addr)
-			d.Timeout = DefaultDialTimeout
-			return c.options.dialer.Dial("tcp", addr)
-		} else if d, ok := proxyDial.(proxy.Dialer); ok {
-			//fmt.Println("[debug] dialFunc set to proxy!", "target:", addr)
-			return d.Dial("tcp", addr)
-		}
-		return c.options.dialFunc("tcp", addr)
+	// BL-PRX-002：代理场景经统一收口 Dial（带握手超时）；直连尊重注入拨号器（与控制连接同规则，
+	// DialWithDialer 契约）
+	if common.Socks5Proxy != "" {
+		return common.GetProxyDialer().Dial("tcp", addr)
 	}
-
 	if c.options.tlsConfig != nil {
 		return tls.DialWithDialer(&c.options.dialer, "tcp", addr, c.options.tlsConfig)
 	}
 	//fmt.Println("[debug] ", "target:", addr)
 
-	if d, ok := proxyDial.(net.Dialer); ok {
-		//fmt.Println("[debug] dialFunc set to net dialer 2!", "target:", addr)
-		d.Timeout = DefaultDialTimeout
-		return c.options.dialer.Dial("tcp", addr)
-	} else if d, ok := proxyDial.(proxy.Dialer); ok {
-		//fmt.Println("[debug] dialFunc set to proxy2!", "target:", addr)
-		return d.Dial("tcp", addr)
-	}
-	return c.options.dialer.Dial("tcp", addr)
+	return c.options.dialer.DialContext(context.Background(), "tcp", addr)
 }
 
 // cmd is a helper function to execute a command and check for the expected FTP

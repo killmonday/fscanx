@@ -114,7 +114,7 @@ func WrapperTCP(network, address string, forward *net.Dialer) (net.Conn, error) 
 		if err != nil {
 			return nil, err
 		}
-		conn, err = dailer.Dial(network, address)
+		conn, err = dialSocks5Timeout(dailer, network, address, forward.Timeout)
 		if err != nil {
 			// fmt.Println(err)
 			return nil, err
@@ -132,6 +132,20 @@ func WrapperTCP(network, address string, forward *net.Dialer) (net.Conn, error) 
 
 	return conn, nil
 
+}
+
+// dialSocks5Timeout 经 ContextDialer 注入 ctx 超时——socks5 客户端握手读默认无 deadline，
+// 半死代理（TCP 可连、握手不回包）会永久挂死（对齐 common 侧同款修复，BL-PRX-002）。
+func dialSocks5Timeout(d proxy.Dialer, network, address string, timeout time.Duration) (net.Conn, error) {
+	if timeout <= 0 {
+		timeout = 5 * time.Second
+	}
+	if cd, ok := d.(proxy.ContextDialer); ok {
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		return cd.DialContext(ctx, network, address)
+	}
+	return d.Dial(network, address)
 }
 
 func Socks5Dailer(forward *net.Dialer) (proxy.Dialer, error) {
@@ -251,7 +265,7 @@ func (g *Client) ProbeOSInfo(host, domain, user, pwd string, timeout int64, rdpP
 	g.tpkt.On("os_info", func(infoMap map[string]any) {
 		glog.Debug("[+] callback, get os info ........................")
 		for k, v := range infoMap {
-			glog.Debug("%s: %s\n", k, v)
+			glog.Debugf("%s: %s\n", k, v)
 		}
 		info = infoMap
 		g.pdu.Emit("done")
@@ -360,7 +374,7 @@ func (g *Client) ScreenShot(domain, user, pwd string, timeout int64, rdpProtocol
 	g.tpkt.On("os_info", func(info map[string]any) {
 		glog.Debug("[+] callback, get os info ........................")
 		for k, v := range info {
-			glog.Debug("%s: %s\n", k, v)
+			glog.Debugf("%s: %s\n", k, v)
 		}
 	})
 
@@ -573,7 +587,7 @@ func (g *Client) Crack(domain, user, pwd string, timeout int64, rdpProtocol uint
 	g.tpkt.On("os_info", func(info map[string]any) {
 		glog.Debug("[+] callback, get os info ........................")
 		for k, v := range info {
-			glog.Debug("%s: %s\n", k, v)
+			glog.Debugf("%s: %s\n", k, v)
 		}
 	})
 

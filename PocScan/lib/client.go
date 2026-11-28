@@ -19,7 +19,17 @@ import (
 var (
 	Client           *http.Client
 	ClientNoRedirect *http.Client
+	// PocClient POC 执行专用（BL-POC-010）：同 host 在途连接放开到 pocMaxConnsPerHost——
+	// 原 Client 的 MaxConnsPerHost=1 在 transport 层把同目标全部 POC 请求串行化（模块 02
+	// 面向海量异构目标的单连接语义对「同 host 多请求」的 POC 场景是误伤，立项调研未发现的
+	// 更深层限制，实测 8 worker 仍串行 1.0s）。并发的实际控制点是 CheckMultiPoc 的 worker
+	// 数（智能定向 8/全量 num）。指纹/favicon/目录探测仍走 Client，模块 02 语义不变。
+	PocClient        *http.Client
+	PocClientNoRedir *http.Client
 )
+
+// pocMaxConnsPerHost POC 通道单 host 在途连接硬帽（全量 -num 默认 30 的上限余量）。
+const pocMaxConnsPerHost = 32
 
 func Inithttp() {
 	err := InitHttpClient(common.Proxy, time.Duration(common.WebTimeout)*time.Second)
@@ -86,6 +96,16 @@ func InitHttpClient(HttpProxy string, Timeout time.Duration) error {
 	ClientNoRedirect = &http.Client{
 		Transport:     tr,
 		Timeout:       Timeout, //整个HTTP请求的超时，包括连接、请求发送、响应接收
+		CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	// POC 通道（BL-POC-010）：克隆同配置 transport 仅放开 MaxConnsPerHost——代理/超时/
+	// TLS 语义与指纹通道完全一致，差异仅同 host 在途连接数。
+	pocTr := tr.Clone()
+	pocTr.MaxConnsPerHost = pocMaxConnsPerHost
+	PocClient = &http.Client{Transport: pocTr, Timeout: Timeout}
+	PocClientNoRedir = &http.Client{
+		Transport:     pocTr,
+		Timeout:       Timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	return nil
