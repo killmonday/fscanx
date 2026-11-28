@@ -3,7 +3,6 @@
   import Collapse from '@/components/Collapse/index.vue'
   import UserInfo from '@/components/UserInfo/index.vue'
   import Breadcrumb from '@/components/Breadcrumb/index.vue'
-  import ProjectSwitcher from '@/components/ProjectSwitcher/index.vue'
   import { appConfig } from '@/config/app'
 
   const prefixCls = 'v-tool-header'
@@ -40,7 +39,6 @@
             </div>
           ) : undefined}
           <div class="h-full flex items-center">
-            <ProjectSwitcher class="header-action"></ProjectSwitcher>
             <UserInfo></UserInfo>
           </div>
         </div>

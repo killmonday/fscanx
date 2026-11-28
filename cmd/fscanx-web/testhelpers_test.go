@@ -1,28 +1,20 @@
 package main
 
-// 开源基础版测试助手（最小子集）：任务引擎与登录认证不随开源基础 web 发布——
-// newMinimalTestServer 只建最小 server（taskDB：projects+dicts）；postJSON/unwrapEnvelope
-// 为通用 handler 助手（unwrapEnvelope 语义取自被摘除域的既有同名助手）。
+// 开源基础版测试助手（最小子集）：postJSON/unwrapEnvelope 为通用 handler 助手，
+// newMinimalTestServer 返回空 server（handler 测试按需自建依赖）。
 
 import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// newMinimalTestServer 最小测试 server：独立临时 fscanx.db（含默认项目种子），无任务引擎。
+// newMinimalTestServer 最小测试 server（空依赖；需要 DB 的测试自建）。
 func newMinimalTestServer(t *testing.T) *server {
 	t.Helper()
-	dbPath := filepath.Join(t.TempDir(), "fscanx.db")
-	db, err := openTaskDB(dbPath)
-	if err != nil {
-		t.Fatalf("openTaskDB: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
-	return &server{taskDB: db}
+	return &server{}
 }
 
 // postJSON 通用 handler POST 助手（Content-Type application/json）。

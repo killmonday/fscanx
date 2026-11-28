@@ -103,7 +103,7 @@ func (s *server) pocDebug(w http.ResponseWriter, r *http.Request) {
 	timeout := time.Duration(req.TimeoutS) * time.Second
 
 	// 调试通道独立构造（任务级拨号收口——socks5/http-CONNECT 全支持；不触碰 lib 全局 client）
-	dial, _, viaProxy, derr := resolveTaskDialer(s.taskDB, req.ProxyPolicy)
+	dial, _, viaProxy, derr := resolveTaskDialer(req.ProxyPolicy)
 	if derr != nil {
 		httpErrorf(w, "代理策略解析失败，调试中止: %v", derr)
 		return

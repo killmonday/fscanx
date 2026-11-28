@@ -28,7 +28,5 @@ func (s *server) listRoutes(w http.ResponseWriter, r *http.Request) {
 		group("/poc", "/tools/poc-debug", "Poc", meta("PoC", "mdi:bug"),
 			leaf("/tools/poc-debug", "views/Tools/PocDebug", "PocDebug", meta("PoC 调试", "mdi:bug")),
 			leaf("list", "views/Poc/Poc", "PocList", meta("PoC 管理", "mdi:bug"))),
-		group("/dict", "/dict/list", "Dict", meta("字典管理", "mdi:format-list-text"),
-			leaf("list", "views/Dict/Dict", "DictList", meta("字典管理", "mdi:format-list-text"))),
 	})
 }

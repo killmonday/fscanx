@@ -34,7 +34,6 @@ type server struct {
 	builtInCatalogPath string   // 出厂产品册内置源（-root 下 mylib/finger/resources/catalog.yaml，写回目标）
 	db                 *sql.DB  // 产品册外置层主存储（SQLite，二进制旁 catalog.db）
 	fingerDB           *sql.DB  // 指纹条目主存储（SQLite，二进制旁 finger.db）
-	taskDB             *sql.DB  // 业务库最小子集（SQLite，二进制旁 fscanx.db：projects+dicts，见 taskdb.go）
 	celEnv             *cel.Env // 与 poc 求值同源的表达式环境（校验/反解析）
 }
 
@@ -84,14 +83,6 @@ func main() {
 	s.fingerDB = fdb
 	defer fdb.Close()
 
-	// 业务库最小子集（projects+dicts）：字典按项目隔离的上下文来源
-	tdb, err := openTaskDB(filepath.Join(exeDir, "fscanx.db"))
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "初始化业务数据库失败:", err)
-		os.Exit(1)
-	}
-	s.taskDB = tdb
-	defer tdb.Close()
 
 	static, _ := fs.Sub(staticFS, "static")
 	mux := http.NewServeMux()
@@ -112,15 +103,6 @@ func main() {
 	mux.HandleFunc("/api/finger_copy", s.fingerCopy)
 	mux.HandleFunc("/api/finger_delete", s.fingerDelete)
 	mux.HandleFunc("/api/pack", s.postPack)
-	// 弱口令字典 API：内置只读展示 + 自定义字典按项目 CRUD
-	mux.HandleFunc("/api/dict_builtin", s.dictBuiltin)
-	mux.HandleFunc("/api/dict_list", s.dictList)
-	mux.HandleFunc("/api/dict_get", s.dictGet)
-	mux.HandleFunc("/api/dict_add", s.dictAdd)
-	mux.HandleFunc("/api/dict_edit", s.dictEdit)
-	mux.HandleFunc("/api/dict_delete", s.dictDelete)
-	// 项目上下文 API（字典按项目隔离的最小支撑：只读列表；默认项目 id=1 启动期种子）
-	mux.HandleFunc("/api/project_list", s.projectList)
 	// 指纹在线调试 API：URL 实测/粘贴响应双模式，同步外呼不进任务引擎
 	mux.HandleFunc("/api/finger_debug", s.fingerDebug)
 	// POC 在线调试 API：已加载名单 + 单发执行捕获（独立调试通道，不触全局 client）

@@ -186,7 +186,7 @@ func (s *server) fingerDebug(w http.ResponseWriter, r *http.Request) {
 	// paste 模式不外呼，全局默认代理损坏/停用不应阻断离线调试）
 	var client *http.Client
 	if req.Mode == "url" {
-		_, newClient, _, derr := resolveTaskDialer(s.taskDB, req.ProxyPolicy)
+		_, newClient, _, derr := resolveTaskDialer(req.ProxyPolicy)
 		if derr != nil {
 			httpErrorf(w, "代理策略解析失败，调试中止: %v", derr)
 			return

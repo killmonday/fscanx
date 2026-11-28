@@ -8,7 +8,6 @@ package main
 import (
 	"context"
 	"crypto/tls"
-	"database/sql"
 	"fmt"
 	"net"
 	"net/http"
@@ -27,7 +26,7 @@ type proxyDialError struct{ msg string }
 func (e *proxyDialError) Error() string { return e.msg }
 
 // resolveTaskDialer 代理策略解析（开源基础版：恒直连）。
-func resolveTaskDialer(db *sql.DB, policy string) (taskDialFunc, func(time.Duration) *http.Client, bool, error) {
+func resolveTaskDialer(policy string) (taskDialFunc, func(time.Duration) *http.Client, bool, error) {
 	if strings.HasPrefix(policy, "proxy:") {
 		return nil, nil, false, &proxyDialError{msg: "开源基础版不含代理中心，proxy:<id> 策略不可用"}
 	}

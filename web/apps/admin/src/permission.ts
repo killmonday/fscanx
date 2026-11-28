@@ -4,7 +4,6 @@ import router from './router'
 import request from '@/request'
 import { useAppStoreWithOut } from '@/store/modules/app'
 import { usePermissionStoreWithOut } from '@/store/modules/permission'
-import { setupProjectContext } from '@/config/projectContext'
 import 'nprogress/nprogress.css'
 
 NProgress.configure({ showSpinner: false })
@@ -55,6 +54,4 @@ export const setupPermission = async () => {
     useAppStoreWithOut().pageLoading = false
   })
 
-  // 项目上下文同步层：注册在路由守卫之后（对放行的项目域导航生效）
-  setupProjectContext()
 }
