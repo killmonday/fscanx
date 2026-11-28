@@ -297,7 +297,7 @@ func (s *server) fingerDebug(w http.ResponseWriter, r *http.Request) {
 	}
 	title, _, _, _ := plugins.ExtractTitleAndICP(bodyPart)
 
-	// 写入资产（开源基础版不含资产域——upsertAsset/资产表不随开源发布）：字段保留只为
+	// 写入资产（开源基础版不含资产域——资产域符号与存储已随域摘除）：字段保留只为
 	// 兼容老调用方，true 时在 notes 明示忽略，asset_written 恒 false
 	assetWritten := false
 	if req.WriteAsset {

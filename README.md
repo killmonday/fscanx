@@ -123,7 +123,7 @@ fscanx -socks5 socks5://127.0.0.1:1080 -h 192.168.1.1/16 -auto
 fscanx -socks5 socks5://user:pass@127.0.0.1:1080 -h 192.168.1.1/16 -auto
 ```
 
-`-socks5` 覆盖端口扫描+协议识别+web+poc+爆破全链路（含 udp，netbios 走 udp 137 也能探）；`-proxy` 是 http 代理，仅 url 目标可用（http 代理本身不能路由 tcp/udp）。密码含 `@`、`:` 特殊字符一般可直接写，解析异常时用 URL 转义（`%40`、`%3A`）。clash/v2ray 这类非标准 socks5 不会误报——fscanx 启动时探测代理标准性，非标准代理用 http 探针二次验真，原理详见[发布说明的谜题分析](docs/releases/2025-11.md)。
+`-socks5` 覆盖端口扫描+协议识别+web+poc+爆破全链路（含 udp，netbios 走 udp 137 也能探）；`-proxy` 是 http 代理，仅 url 目标可用（http 代理本身不能路由 tcp/udp）。密码含 `@`、`:` 特殊字符一般可直接写，解析异常时用 URL 转义（`%40`、`%3A`）。clash/v2ray 这类非标准 socks5 不会误报——fscanx 启动时探测代理标准性，非标准代理用 http 探针二次验真，原理要点：标准 socks5 握手特征校验 + 非标准代理 http 探针二次验真（详见更新历史 2025.11.25 条目）。
 
 **（7）漏洞扫描**：
 
@@ -248,7 +248,7 @@ fscanx -nmap -iface 10.202.100.100 -h 192.168.0.0/16
 | `-pocpath` | 外置 poc 目录（追加合并，内置 poc 仍生效） |
 | `pocs/` | 约定目录：二进制旁 `pocs/` 下 .yml 自动加载（同名覆盖内置），新增 poc 零编译 |
 | `binds.yaml` | 二进制旁外置绑定关系（指纹产品名→poc），与内置种子同 product 覆盖、异名追加（无条件全打型已迁至 poc yaml 自身 `always: true` 标记） |
-| `fscanx-web` | 独立维护端二进制（`cmd/fscanx-web`，前端 vue-element-plus-admin 见 `web/`）：poc 表单化编辑（下拉组合条件生成 CEL）、绑定编辑、指纹明文编辑与一键重打包；改前端后 `bash web/build.sh` 再 `go build` |
+| `fscanx-web` | 独立维护端二进制（`cmd/fscanx-web`，前端见 `web/`，详见下文[基础 web 维护端](#基础-web-维护端fscanx-web)）：指纹库/POC 库（表单化编辑生成 CEL）/绑定编辑+指纹·POC 在线调试+字典管理，无登录认证 |
 | `-full` | 全量扫描（如 shiro 100 key） |
 | `-num` | poc 并发（30） |
 | `-cookie` | POC 请求 cookie |
@@ -283,13 +283,43 @@ fscanx -nmap -iface 10.202.100.100 -h 192.168.0.0/16
 
 **协议探针**：修改 `mylib/finger/nmap/` 相关探针数据源可增删协议识别；注意每端口 gonmap 探测超时只够 4 个探针（`-time` 的 4 倍），加探针需同步评估。
 
-**结果表格化**：FscanOutput 脚本把 result.txt 转成直观表格（端口/存活段/系统/弱口令/web 产品分表），打包成 exe 后直接把 result.txt 拖上去即可。
+**结果表格化**：[FscanOutput_v3.4.py](FscanOutput_v3.4.py) 把 result.txt 转成直观表格（端口/存活段/系统/弱口令/web 产品分表），打包成 exe 后直接把 result.txt 拖上去即可。
 
-**项目文档**：`docs/` 下有完整文档体系——[CHANGELOG](docs/CHANGELOG.md)（逐条更新）、模块文档（设计细节）、[releases](docs/releases/)（大版本发布说明）。
+## 基础 web 维护端（fscanx-web）
+
+开源版附带一个轻量 web 维护端（定位=库编辑器，不是扫描控制台——扫描执行请用 CLI）：**指纹库编辑、POC 库编辑（表单化/原文双模式）、指纹-POC 绑定管理、指纹/POC 在线调试、弱口令字典管理**。无登录认证（本地离线工具定位），默认监听 `127.0.0.1:7758`。
+
+**构建**（前端先行，产物经 go:embed 进二进制）：
+
+```bash
+bash web/build.sh          # pnpm 安装依赖+构建前端，产物同步到 cmd/fscanx-web/static
+go build ./cmd/fscanx-web  # 生成 fscanx-web(.exe)
+```
+
+**运行**：
+
+```bash
+./fscanx-web                       # http://127.0.0.1:7758/
+./fscanx-web -addr 127.0.0.1:7890  # 自定义端口
+./fscanx-web -root /path/to/fscanx # 仓库根（指纹明文编辑与重打包写回 mylib/finger/resources）
+```
+
+**能力速览**：
+
+| 页面 | 说明 |
+|------|------|
+| 指纹调试 | URL 实测/粘贴响应原文双模式，五引擎即时命中（fingers/fingerprinthub/ehole/goby/favicon），参与引擎归属展示 |
+| 指纹库 | goby.json 条目 CRUD/复制/一键重打包（保存链路含零转义污染与悬空引用拦截） |
+| 标准产品绑定PoC | 产品册三视角：标准产品条目、指纹产品归属、POC 绑定弹窗 |
+| PoC 调试 | 已加载名单单发执行，完整请求/响应捕获+命中判定 |
+| PoC 管理 | 内置/外置 POC 的表单化编辑（下拉组合条件生成 CEL 表达式）与原文模式 |
+| 字典管理 | 弱口令字典按项目隔离 CRUD（内置字典只读展示；默认项目开箱即用，右上角可切换） |
+
+**运行时数据**（二进制旁生成，不入库）：`finger.db`（指纹条目主存）、`catalog.db`（产品册）、`binds.db`（存量绑定迁移源）、`fscanx.db`（字典域）、`catalog.yaml`（扫描器消费的外置快照）、`pocs/`（外置 POC 目录）。编辑保存即生效于下一次 CLI 扫描（外置层），重打包产物供下次 `go build` 烧进二进制（内置层）。
 
 ## 更新历史
 
-> 逐条细粒度更新进 [docs/CHANGELOG.md](docs/CHANGELOG.md)，此处保留版本级时间线。
+> 此处保留版本级时间线。
 
 - **2026.11.15**，指纹重点关注与 favicon 图标识别：focus 产品输出 `[*产品名]` 终端红色高亮（goby 护网脆弱产品打标 452 条，favicon 哈希命中路径双引擎均传递标记）；favicon 图标自动抓取 md5/mmh3 哈希识别（默认开启，`-nofavicon` 关闭，每站点最多 2 个额外请求）；修复 RDP 两处协议层缺陷——NLA 认证构造回归（修复前对 NLA 目标爆破必失败）与截屏黑块（低色深映射 + 绘制指令能力宣告退化）；目录扫描内置路径 70→76 条。
 - **2026.11.14**，fingers 指纹库误报清理：删除六类高危误报指纹 60 条 + 2 字中文公司名特征，4349→4289；新增纯 Go 重打包工具 `cmd/pack` 替代 gzip 命令依赖。
@@ -301,7 +331,7 @@ fscanx -nmap -iface 10.202.100.100 -h 192.168.0.0/16
 - **2026.04.24**，修复 `-nmap` 下端口默认插件不比对协议的问题（3306 端口跑 rdp 的奇葩场景现在会用正确探针）。
 - **2026.02.26**，修复 ftp 匿名登录在部分非 ftp 服务上卡死（底层库仅连接时设了超时）。
 - **2026.02.07**，修复 gonmap 在探针超时后误判端口关闭（超时后补一次 tcp 连接验证真实开放）；协程池健壮性修复。
-- **2025.11.25 大更新**，重写 README 的那次大版本：大网段智能探测（`-auto`）、内存优化（1.8G→百兆级，详见 fscanx/httpx/spray 三方实测对比）、指纹库换 fingers 引擎、`-hf` 混合输入与 `-pd`、qqwry ip 归属地、`-poc`/`-br` 开关反转、socks5 误报谜题的根因分析与兼容方案。完整自述见 [docs/releases/2025-11.md](docs/releases/2025-11.md)。
+- **2025.11.25 大更新**，重写 README 的那次大版本：大网段智能探测（`-auto`）、内存优化（1.8G→百兆级，详见 fscanx/httpx/spray 三方实测对比）、指纹库换 fingers 引擎、`-hf` 混合输入与 `-pd`、qqwry ip 归属地、`-poc`/`-br` 开关反转、socks5 误报谜题的根因分析与兼容方案。完整自述随当时发布说明归档，此处保留摘要。
 - **2025.10.11**，删除实战中遇到的垃圾指纹；修复原版 fscan 漏掉 http 响应体为空资产的 bug。
 - **2025.09.14**，新增 `-std` 标准输入管线（masscan | fscanx 极速联动，配合修改版 masscan 的 `-y` 输出格式）；FscanOutput 适配。
 - **2025.09.11**，修复 websocket 101 响应无 EOF 导致扫描卡住。

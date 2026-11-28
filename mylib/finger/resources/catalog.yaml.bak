@@ -1,7 +1,7 @@
 # 出厂产品册（BL-POC-009：aliases.yaml + binds-seed.yaml 合并重刷）。
 # 条目 = 标准名 + 别名（各指纹源写法归一到标准名）+ 测试名单（pocs，绑定兜底）。
 # 顶层保持列表结构（引擎解析 []*Alias 的前提）；pocs 为引擎忽略的扩展字段。
-# 由 plans/scripts/gen_catalog.go 生成草稿，经人工核对后固化。
+# 由内部生成脚本产草稿，经人工核对后固化（生成器不随开源发布）。
 - name: CTOP OA
   vendor: ctop
   product: OA

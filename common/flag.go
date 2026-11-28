@@ -115,16 +115,6 @@ func Flag(Info *HostInfo) {
 	} else {
 		WebScanRateCtrlCh = make(chan struct{}, WebScanThreadNum)
 	}
-	// BL-POC-010 流量口径显性化：最坏瞬时 web 类并发 ≈ 目标并发 × 单目标 POC 并发
-	// （智能定向 ≤8 / 全量 -num）。打印用实际生效参数——本分支即上方 WebScanRateCtrlCh
-	// 的容量语义（管道模式 -t、常规 -tn）。措辞标「最坏瞬时」：常态远低于此（多数目标
-	// 无命中名单不打、poc 也可能未开）。
-	webRateCap := WebScanThreadNum
-	if usesStdinLikePipeline() {
-		webRateCap = PortScanThreadNum
-	}
-	fmt.Printf("[*] 流量口径：最坏瞬时 web 并发 ≈ 目标并发 %d × 单目标 POC 并发（智能定向≤8 / 全量 -num=%d）；实际常态远低于最坏值\n",
-		webRateCap, PocNum)
 	PluginTaskRateCtrlCh = make(chan struct{}, WebScanThreadNum+BruteThread) //该通道用来控制插件类型的所有任务的整体并发数。其中，口令爆破任务、web探测任务还有自己额外的并发控制
 	BruteTaskRateCtrlCh = make(chan struct{}, BruteThread)
 	PoolScan = pond.New(PortScanThreadNum*5+WebScanThreadNum+BruteThread, PortScanThreadNum*25) // gopool.WithMinWorkers(PortScanThreadNum)

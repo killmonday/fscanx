@@ -153,27 +153,27 @@ arch用户安装
 # 4. 运行截图
 
 `fscan.exe -h 192.168.x.x  (全功能、ms17010、读取网卡信息)`
-![](image/1.png)
+![](README.assets/1.png)
 
-![](image/4.png)
+![](README.assets/4.png)
 
 `fscan.exe -h 192.168.x.x -rf id_rsa.pub (redis 写公钥)`
-![](image/2.png)
+![](README.assets/2.png)
 
 `fscan.exe -h 192.168.x.x -c "whoami;id" (ssh 命令)`
-![](image/3.png)
+![](README.assets/3.png)
 
 `fscan.exe -h 192.168.x.x -p80 -proxy http://127.0.0.1:8080 一键支持xray的poc`
-![](image/2020-12-12-13-34-44.png)
+![](README.assets/2020-12-12-13-34-44.png)
 
 `fscan.exe -h 192.168.x.x -p 139 (netbios探测、域控识别,下图的[+]DC代表域控)`
-![](image/netbios.png)
+![](README.assets/netbios.png)
 
 `go run .\main.go -h 192.168.x.x/24 -m netbios(-m netbios时,才会显示完整的netbios信息)`
-![](image/netbios1.png)
+![](README.assets/netbios1.png)
 
 `go run .\main.go -h 192.0.0.0/8 -m icmp(探测每个C段的网关和数个随机IP,并统计top 10 B、C段存活数量)`
-![img.png](image/live.png)
+![img.png](README.assets/live.png)
 
 # 5. 免责声明
 
@@ -201,7 +201,7 @@ fscan 是 404Team [星链计划2.0](https://github.com/knownsec/404StarLink2.0-G
 [![Stargazers over time](https://starchart.cc/shadow1ng/fscan.svg)](https://starchart.cc/shadow1ng/fscan)
 
 # 8. 捐赠
- 如果你觉得这个项目对你有帮助，你可以请作者喝饮料🍹 [点我](image/sponsor.png)
+ 如果你觉得这个项目对你有帮助，你可以请作者喝饮料🍹 [点我](README.assets/sponsor.png)
 
 # 9. 参考链接
 https://github.com/Adminisme/ServerScan  

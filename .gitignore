@@ -22,7 +22,6 @@ fscanx64
 fx
 qqwry.dat
 masscan_linux
-.claude/skills/project-control-plane/scripts/__pycache__/check-sync.cpython-310.pyc
 data/js
 data/probe
 
@@ -43,8 +42,6 @@ catalog.db
 /catalog.yaml
 /catalog.yaml.bak
 fscanx-web.exe~
-plans/*.tmp.yaml
-plans/old-*.yaml
 binds.db.migrated
 fscanx.db*
 

@@ -1,8 +1,8 @@
 package main
 
-// 开源基础版测试助手（派生自内部版 taskengine_test.go / auth_test.go / api_assets_test.go
-// 的最小子集）：任务引擎与登录认证不随开源基础 web 发布——newMinimalTestServer 只建
-// 最小 server（taskDB：projects+dicts）；postJSON/unwrapEnvelope 为通用 handler 助手。
+// 开源基础版测试助手（最小子集）：任务引擎与登录认证不随开源基础 web 发布——
+// newMinimalTestServer 只建最小 server（taskDB：projects+dicts）；postJSON/unwrapEnvelope
+// 为通用 handler 助手（unwrapEnvelope 语义取自被摘除域的既有同名助手）。
 
 import (
 	"encoding/json"
@@ -35,7 +35,7 @@ func postJSON(t *testing.T, handler http.HandlerFunc, body string) *httptest.Res
 	return rec
 }
 
-// unwrapEnvelope 解开 writeJSON 的 {code,data} 信封（内部版 api_assets_test.go 同名助手移植）。
+// unwrapEnvelope 解开 writeJSON 的 {code,data} 信封（语义取自被摘除域的既有同名助手）。
 func unwrapEnvelope(t *testing.T, w *httptest.ResponseRecorder, v interface{}) {
 	t.Helper()
 	var env struct {
