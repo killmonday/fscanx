@@ -18,3 +18,92 @@
 .help-tip {
   max-width: 360px;
 }
+
+/* ----------------------------------------
+ * 通用组件观感精修（BL-WEB-028）：全部吃令牌，不写死颜色。
+ * 数据页高频组件（表格/卡片/按钮/标签/弹层）的统一质感层。
+ * ---------------------------------------- */
+
+// 卡片：描边为主、阴影为辅（暗色下阴影自然加深）
+.el-card {
+  border: 1px solid var(--el-border-color-lighter);
+  box-shadow: var(--fx-card-shadow);
+
+  .el-card__header {
+    padding: 14px 20px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+}
+
+// 表格：表头弱化不抢戏，斑马纹 + 行 hover 强化扫读，圆角卡片感由容器控制
+.el-table {
+  --el-table-header-text-color: var(--el-text-color-secondary);
+  --el-table-header-bg-color: var(--el-fill-color-light);
+  --el-table-row-hover-bg-color: var(--el-fill-color);
+  --el-table-border-color: var(--el-border-color-lighter);
+
+  font-size: 13px;
+
+  th.el-table__cell {
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .el-table__cell {
+    padding: 9px 0;
+  }
+
+  // 单元格行高放宽，长标题/URL 两行内可读
+  .cell {
+    line-height: 1.5;
+  }
+}
+
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background: var(--el-fill-color-light);
+}
+
+// 按钮：统一字重与圆角（圆角走 --el-border-radius-base=8px），主按钮加轻微投影
+.el-button {
+  font-weight: 500;
+
+  &--primary:not(.is-plain, .is-text, .is-link) {
+    box-shadow: 0 1px 2px var(--el-color-primary-light-7);
+  }
+}
+
+// 标签：圆角小胶囊，弱化边框
+.el-tag {
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+// 弹层：统一圆角档
+.el-dialog,
+.el-message-box {
+  border-radius: 12px;
+}
+
+.el-drawer {
+  border-radius: 12px 0 0 12px;
+}
+
+// 页签栏（tags-view）：激活页签主色描边替代默认色块，降低视觉噪声
+.el-tabs--card > .el-tabs__header .el-tabs__item.is-active {
+  color: var(--el-color-primary);
+  background-color: var(--el-bg-color);
+  border-bottom-color: var(--el-bg-color);
+}
+
+// 链接与文本按钮：去掉默认下划线跳色，统一主色
+.el-link.is-underline:hover:not(.is-disabled)::after,
+.el-link:not(.is-disabled)::after {
+  border-bottom-color: var(--el-color-primary);
+}
+
+// 空态：说明文字弱化
+.el-empty__description p {
+  color: var(--el-text-color-secondary);
+}

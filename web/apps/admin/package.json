@@ -15,7 +15,12 @@
     "clean": "rimraf dist dist-pro dist-dev dist-test node_modules/.cache"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
     "@iconify-icons/mdi": "^1.2.48",
+    "@lezer/highlight": "^1.2.5",
     "@vea/components": "workspace:*",
     "@vea/hooks": "workspace:*",
     "@vea/request": "workspace:*",
@@ -44,6 +49,7 @@
     "typescript": "catalog:",
     "unocss": "^66.7.5",
     "unplugin-element-plus": "0.10.0",
+    "vditor": "3.11.2",
     "vite": "8.2.1",
     "vite-plugin-mock": "3.0.2",
     "vue-tsc": "^3.3.9"

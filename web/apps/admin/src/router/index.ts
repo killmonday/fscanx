@@ -8,8 +8,9 @@ export const constantRouterMap: AppRouteRecordRaw[] = [
   {
     path: '/',
     component: Layout,
-    // fscanx-web：默认落地 POC 管理（动态菜单来自后端 /api/routes，无 dashboard）
-    redirect: '/poc/list',
+    // fscanx-web 开源基础版：默认落指纹库（库编辑器定位，高频入口）；
+    // 动态菜单仍来自后端 /api/routes
+    redirect: '/finger/edit',
     name: 'Root',
     meta: {
       hidden: true
@@ -29,16 +30,6 @@ export const constantRouterMap: AppRouteRecordRaw[] = [
     ],
     meta: {
       hidden: true,
-      noTagsView: true
-    }
-  },
-  {
-    path: '/login',
-    component: () => import('@/views/Login/Login.vue'),
-    name: 'Login',
-    meta: {
-      hidden: true,
-      title: 'router.login',
       noTagsView: true
     }
   },

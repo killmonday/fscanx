@@ -11,6 +11,6 @@
     :class="prefixCls"
     class="text-center text-[var(--el-text-color-placeholder)] bg-[var(--app-content-bg-color)] h-[var(--app-footer-height)] leading-[var(--app-footer-height)] overflow-hidden"
   >
-    Copyright ©2021-present {{ title }}
+    {{ title }} · 侦察打点工作台
   </div>
 </template>

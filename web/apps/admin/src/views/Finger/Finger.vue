@@ -20,7 +20,7 @@
             <el-input v-model="keyword" size="small" placeholder="搜索名称..." clearable style="width: 200px" @keyup.enter="reload" @clear="reload" />
             <el-button size="small" @click="reload" :loading="loading">搜索</el-button>
             <el-button type="primary" size="small" @click="openAdd">新增条目</el-button>
-            <el-button type="success" size="small" @click="pack" :loading="packing">一键重打包</el-button>
+            <el-button type="primary" size="small" @click="pack" :loading="packing">一键重打包</el-button>
           </div>
         </div>
       </template>
@@ -120,14 +120,17 @@
           </div>
           <div class="dlg-field">
             <label>规则</label>
-            <el-button size="small" @click="gobyForm.rules.push({ label: '', feature: '', is_equal: true })">+ 规则</el-button>
+            <el-button size="small" @click="gobyForm.rules.push({ label: nextGobyLabel(), feature: '', is_equal: true })">+ 规则</el-button>
           </div>
           <div v-for="(r, i) in gobyForm.rules" :key="i" class="dlg-field">
-            <label>{{ String.fromCharCode(97 + i) }}</label>
+            <label>{{ i + 1 }}</label>
             <el-input v-model="r.label" size="small" placeholder="label" style="width: 90px" />
             <el-input v-model="r.feature" size="small" placeholder="特征（响应中包含的子串）" style="flex: 1" class="mono" />
-            <el-tooltip placement="top" content="关=排除条件（响应含该特征则不命中）">
-              <el-switch v-model="r.is_equal" size="small" active-text="全等" />
+            <el-tooltip placement="top" content="「不包含」为排除条件：响应含该特征则该条规则判否">
+              <el-select v-model="r.is_equal" size="small" style="width: 96px">
+                <el-option label="包含" :value="true" />
+                <el-option label="不包含" :value="false" />
+              </el-select>
             </el-tooltip>
             <el-button link type="danger" size="small" @click="gobyForm.rules.splice(i, 1)">删</el-button>
           </div>
@@ -252,7 +255,7 @@
             <el-tooltip placement="top" content="以该写法为别名新建标准产品；创建后可继续绑定测试">
               <Icon icon="mdi:help-circle" :size="14" class="help-icon" />
             </el-tooltip>
-            <el-button type="success" size="small" :loading="ownDlg.saving" @click="confirmSelfStd">自立</el-button>
+            <el-button type="primary" size="small" :loading="ownDlg.saving" @click="confirmSelfStd">自立</el-button>
           </div>
         </template>
       </template>
@@ -697,7 +700,80 @@ const openEdit = (row: FingerEntryItem) => {
   dlg.visible = true
 }
 
+// label 自动递增命名（BL-FP-007）：引擎 label 无 26 上限——标识符是字母/下划线序列
+// （words/logic 词法），库内约定 a-z 用完后按 z 前缀续双字母（za、zb…，全库 87 处先例）。
+// labelAt 返回序列第 n 个名；nextGobyLabel 返回首个未被当前规则占用的名。
+const labelAt = (n: number): string => {
+  if (n < 26) return String.fromCharCode(97 + n)
+  let rest = n - 26
+  let len = 1
+  let cap = 26
+  while (rest >= cap) {
+    rest -= cap
+    len++
+    cap *= 26
+  }
+  let s = ''
+  let x = rest
+  for (let k = 0; k < len; k++) {
+    s = String.fromCharCode(97 + (x % 26)) + s
+    x = Math.floor(x / 26)
+  }
+  return 'z' + s
+}
+
+const nextGobyLabel = (): string => {
+  const used = new Set(gobyForm.rules.map((r) => r.label.trim()))
+  for (let n = 0; n < 100000; n++) {
+    const name = labelAt(n)
+    if (!used.has(name)) return name
+  }
+  return ''
+}
+
+// goby 表单保存前校验（BL-FP-006/007，与后端 serializeFingerEntry 同规则三层）：
+// ① label 词法——引擎组合表达式标识符只有字母/下划线（数字会静默失效）；
+// ② logic 词法——合法字符为字母、下划线、()!&|、空白（数字等是 ILLEGAL token，静默失效）；
+// ③ 悬空引用——logic 引用的标识符必须存在于即将提交的规则 label 集合（清空 label 的
+// 行提交时被过滤，以过滤后集合为准）。返回报错文案，空串 = 通过。仅 goby 表单路径——
+// 原文模式（schema 锁定降级）下表单是残留默认值，不得以它判定封死原文保存。
+const checkGobyLogic = (): string => {
+  if (file.value !== 'goby' || dlg.mode !== 'form') return ''
+  for (let i = 0; i < gobyForm.rules.length; i++) {
+    const lb = gobyForm.rules[i].label.trim()
+    if (!lb && !gobyForm.rules[i].feature.trim()) continue // 全空行提交时被过滤
+    if (!/^[A-Za-z_]+$/.test(lb)) {
+      return `第 ${i + 1} 行 label「${lb || '（空）'}」不合法：只能包含字母或下划线（引擎组合表达式不支持数字）`
+    }
+  }
+  if (/[^\p{L}_()!&|\s]/u.test(gobyForm.logic)) {
+    return 'logic 含非法字符：只允许字母、下划线、括号、! && ||（不支持数字）'
+  }
+  const labels = new Set(
+    gobyForm.rules
+      .filter((r) => r.label.trim() && r.feature)
+      .map((r) => r.label.trim())
+  )
+  const missing: string[] = []
+  const seen = new Set<string>()
+  for (const m of gobyForm.logic.match(/[A-Za-z_]+/g) ?? []) {
+    if (!labels.has(m) && !seen.has(m)) {
+      seen.add(m)
+      missing.push(m)
+    }
+  }
+  if (missing.length) {
+    return `logic 引用了规则中不存在的 label：${missing.join(', ')}，请同步修改 logic`
+  }
+  return ''
+}
+
 const saveEntry = async () => {
+  const checkErr = checkGobyLogic()
+  if (checkErr) {
+    ElMessage.error(checkErr)
+    return
+  }
   dlg.saving = true
   try {
     if (dlg.isAdd) {

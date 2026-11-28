@@ -221,9 +221,10 @@ func absorbCatalogFile(db *sql.DB, yamlPath string) error {
 
 // migrateLegacyBinds 存量迁移（BL-POC-009 验收：迁移前后对同一目标的定向发包集合一致）：
 // catalog.db 为空且存在遗留数据源时执行一次——
-//   1. binds.db（BL-POC-005 SQLite）：外置行转 entries；墓碑行（空 pocs）转为出厂别名保留
-//      + 空 pocs 的墓碑（绑定失效语义不丢）；迁移后改名 binds.db.migrated 防重复迁移。
-//   2. binds.yaml（手工外置层）：catalog.yaml 缺失时按旧格式吸收转为 entries。
+//  1. binds.db（BL-POC-005 SQLite）：外置行转 entries；墓碑行（空 pocs）转为出厂别名保留
+//     + 空 pocs 的墓碑（绑定失效语义不丢）；迁移后改名 binds.db.migrated 防重复迁移。
+//  2. binds.yaml（手工外置层）：catalog.yaml 缺失时按旧格式吸收转为 entries。
+//
 // 迁移保持绑定效果不变：旧 product 键在新体系按原名立条（识别输出原名时 Contains 相等命中，
 // 行为与迁移前一致）；归一不明的条目别名区为空 → 合并视图带警示标记（missing-alias）。
 func migrateLegacyBinds(catalogDB *sql.DB, catalogYamlPath, bindsDBPath, bindsYamlPath string) error {

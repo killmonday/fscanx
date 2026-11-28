@@ -202,17 +202,17 @@
       background: transparent;
 
       :deep(.el-menu--horizontal) {
-        gap: 4px;
+        gap: 2px;
         align-items: center;
         height: var(--top-tool-height);
-        padding: 0 12px;
+        padding: 0 6px;
         background: transparent;
 
         > .el-menu-item,
         > .el-sub-menu .el-sub-menu__title {
           width: auto;
           height: 38px;
-          padding: 0 15px;
+          padding: 0 11px;
           margin: 0;
           line-height: 38px;
           color: var(--top-header-text-color) !important;
@@ -269,6 +269,8 @@
     }
   }
 
+  // 水平子菜单弹层与垂直弹层同一令牌面（BL-WEB-029）：此前该类从未被挂上（popperClass
+  // 空串），弹层吃 element 原始默认——暗色悬浮近黑块。统一 left-menu 系悬浮/激活色。
   .v-menu-popper--horizontal {
     overflow: hidden;
     border: 1px solid var(--layout-border-color) !important;
@@ -278,7 +280,7 @@
     .el-menu {
       min-width: 180px;
       padding: 6px;
-      background-color: var(--top-header-bg-color) !important;
+      background-color: var(--left-menu-bg-color) !important;
     }
 
     .el-sub-menu__title,
@@ -286,19 +288,19 @@
       height: 40px;
       margin: 2px 0;
       line-height: 40px;
-      color: var(--top-header-text-color) !important;
+      color: var(--left-menu-text-color) !important;
       border-radius: 8px;
 
       &:hover {
-        color: var(--el-color-primary) !important;
-        background-color: var(--top-header-hover-color) !important;
+        color: var(--left-menu-text-active-color) !important;
+        background-color: var(--left-menu-bg-active-color) !important;
       }
     }
 
     .el-menu-item.is-active {
       font-weight: 600;
-      color: var(--el-color-primary) !important;
-      background-color: var(--el-color-primary-light-9) !important;
+      color: var(--left-menu-text-active-color) !important;
+      background-color: var(--left-menu-bg-active-color) !important;
     }
   }
 

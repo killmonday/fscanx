@@ -1,13 +1,10 @@
 <script lang="tsx">
   import { defineComponent } from 'vue'
-  import { ThemeSwitch } from '@vea/components'
   import Collapse from '@/components/Collapse/index.vue'
-  import LocaleDropdown from '@/components/LocaleDropdown/index.vue'
   import UserInfo from '@/components/UserInfo/index.vue'
   import Breadcrumb from '@/components/Breadcrumb/index.vue'
+  import ProjectSwitcher from '@/components/ProjectSwitcher/index.vue'
   import { appConfig } from '@/config/app'
-  import { useAppStore } from '@/store/modules/app'
-  import LayoutSwitcher from './LayoutSwitcher.vue'
 
   const prefixCls = 'v-tool-header'
 
@@ -24,11 +21,6 @@
       }
     },
     setup(props) {
-      const appStore = useAppStore()
-      const updateTheme = (isDark: boolean) => {
-        appStore.isDark = isDark
-      }
-
       return () => (
         <div
           id="v-tool-header"
@@ -48,20 +40,7 @@
             </div>
           ) : undefined}
           <div class="h-full flex items-center">
-            <LayoutSwitcher></LayoutSwitcher>
-            {appConfig.ui.theme ? (
-              <ThemeSwitch
-                modelValue={appStore.isDark}
-                {...{ 'onUpdate:modelValue': updateTheme }}
-                class="header-action"
-              ></ThemeSwitch>
-            ) : undefined}
-            {appConfig.ui.locale ? (
-              <LocaleDropdown
-                class="header-action"
-                color="var(--top-header-text-color)"
-              ></LocaleDropdown>
-            ) : undefined}
+            <ProjectSwitcher class="header-action"></ProjectSwitcher>
             <UserInfo></UserInfo>
           </div>
         </div>
@@ -75,30 +54,5 @@
 
   .@{prefix-cls} {
     transition: left var(--transition-time-02);
-
-    :deep(.el-switch.header-action) {
-      height: 100%;
-
-      &:hover,
-      &:focus-within {
-        background: var(--top-header-hover-color);
-      }
-    }
-
-    :deep(.locale-dropdown) {
-      height: 100%;
-    }
-
-    :deep(.locale-trigger.header-action) {
-      height: 100%;
-      padding: 0 10px;
-
-      &:hover,
-      &:focus-visible {
-        color: var(--el-color-primary) !important;
-        background: var(--top-header-hover-color);
-        outline: none;
-      }
-    }
   }
 </style>

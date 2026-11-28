@@ -25,7 +25,7 @@ func newTestServer(t *testing.T) (*server, string) {
 	s := &server{
 		db:                 db,
 		catalogPath:        filepath.Join(dir, "catalog.yaml"),
-		builtInCatalogPath: "", // 空 = 出厂基线走 embed（真出厂册）
+		builtInCatalogPath: "",  // 空 = 出厂基线走 embed（真出厂册）
 		repoRoot:           dir, // 无指纹明文 → fingerprintNameSet 空 → 空 alias 必拒
 	}
 	return s, dir

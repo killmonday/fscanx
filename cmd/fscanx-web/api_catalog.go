@@ -22,9 +22,9 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/killmonday/fscanx/PocScan"
 	fingeralias "github.com/killmonday/fscanx/mylib/finger/alias"
 	"github.com/killmonday/fscanx/mylib/finger/resources"
-	"github.com/killmonday/fscanx/PocScan"
 	"gopkg.in/yaml.v2"
 )
 
@@ -35,8 +35,8 @@ type catalogEntryView struct {
 	Product      string              `json:"product"`
 	Alias        map[string][]string `json:"alias"`
 	Pocs         []string            `json:"pocs"`
-	Origin       string              `json:"origin"`         // built-in | external
-	MissingAlias bool                `json:"missing_alias"`  // 别名区为空且非出厂自标准名形态（出厂别名条目都有别名；外置条目空别名 = 可能死条目，警示）
+	Origin       string              `json:"origin"`        // built-in | external
+	MissingAlias bool                `json:"missing_alias"` // 别名区为空且非出厂自标准名形态（出厂别名条目都有别名；外置条目空别名 = 可能死条目，警示）
 	HasPocs      bool                `json:"has_pocs"`
 }
 
@@ -123,8 +123,8 @@ func (s *server) toEntryView(e PocScan.CatalogEntry, origin string) catalogEntry
 
 // catalogWriteReq 写端点共用载体（original 仅 edit；add/edit 均可带 target）。
 type catalogWriteReq struct {
-	Original string              `json:"original"`
-	Target   string              `json:"target"` // built-in | external（默认 external；add 支持——新建直接进代码源文件）
+	Original string               `json:"original"`
+	Target   string               `json:"target"` // built-in | external（默认 external；add 支持——新建直接进代码源文件）
 	Entry    PocScan.CatalogEntry `json:"entry"`
 }
 

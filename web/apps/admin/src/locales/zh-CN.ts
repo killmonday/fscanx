@@ -8,6 +8,7 @@ export default {
     ok: '确定',
     cancel: '取消',
     reload: '重新加载',
+    darkTheme: '暗色主题',
     closeTab: '关闭标签页',
     closeTheLeftTab: '关闭左侧标签页',
     closeTheRightTab: '关闭右侧标签页',
@@ -33,8 +34,8 @@ export default {
     collapseNavigation: '收起导航菜单'
   },
   login: {
-    welcome: '欢迎使用本系统',
-    message: '开箱即用的中后台管理系统',
+    welcome: '内网侦察，一站打点',
+    message: '端口扫描 · 资产测绘 · 漏洞检测 · 侦察工具，一体化作业台',
     username: '用户名',
     password: '密码',
     register: '注册',

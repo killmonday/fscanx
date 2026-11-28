@@ -17,12 +17,18 @@ func (s *server) listRoutes(w http.ResponseWriter, r *http.Request) {
 	group := func(path, redirect, name string, m map[string]interface{}, children ...map[string]interface{}) map[string]interface{} {
 		return map[string]interface{}{"path": path, "component": "#", "redirect": redirect, "name": name, "meta": m, "children": children}
 	}
+	// 导航结构（开源基础版）：指纹（调试器+指纹库+标准产品绑定PoC）/PoC（调试器+管理）/
+	// 字典管理。叶子 path/name 与内部版逐字节一致（深链/页签契约不破坏）；侦察控制台/
+	// 发包器/资产/项目/笔记等域不随开源基础 web 发布，对应组整体移除。
 	writeJSON(w, []map[string]interface{}{
-		group("/poc", "/poc/list", "Poc", meta("POC 管理", "mdi:bug"),
-			leaf("list", "views/Poc/Poc", "PocList", meta("POC 管理", "mdi:bug"))),
-		group("/catalog", "/catalog/list", "Catalog", meta("标准产品", "mdi:link-variant"),
-			leaf("list", "views/Catalog/Catalog", "CatalogList", meta("标准产品", "mdi:link-variant"))),
-		group("/finger", "/finger/edit", "Finger", meta("指纹库", "mdi:fingerprint"),
-			leaf("edit", "views/Finger/Finger", "FingerEdit", meta("指纹库", "mdi:fingerprint"))),
+		group("/finger", "/tools/finger-debug", "Finger", meta("指纹", "mdi:fingerprint"),
+			leaf("/tools/finger-debug", "views/Tools/FingerDebug", "FingerDebug", meta("指纹调试", "mdi:fingerprint")),
+			leaf("edit", "views/Finger/Finger", "FingerEdit", meta("指纹库", "mdi:fingerprint")),
+			leaf("/catalog/list", "views/Catalog/Catalog", "CatalogList", meta("标准产品绑定PoC", "mdi:link-variant"))),
+		group("/poc", "/tools/poc-debug", "Poc", meta("PoC", "mdi:bug"),
+			leaf("/tools/poc-debug", "views/Tools/PocDebug", "PocDebug", meta("PoC 调试", "mdi:bug")),
+			leaf("list", "views/Poc/Poc", "PocList", meta("PoC 管理", "mdi:bug"))),
+		group("/dict", "/dict/list", "Dict", meta("字典管理", "mdi:format-list-text"),
+			leaf("list", "views/Dict/Dict", "DictList", meta("字典管理", "mdi:format-list-text"))),
 	})
 }

@@ -1,7 +1,6 @@
 import { ElMessage } from 'element-plus'
 import { createRequest, isCancel, type AxiosResponse, type RequestConfig } from '@vea/request'
 import { CONTENT_TYPE, REQUEST_TIMEOUT, SUCCESS_CODE } from '@/constants'
-import { useUserStoreWithOut } from '@/store/modules/user'
 
 export interface ApiResponse<Data = unknown> {
   code: number
@@ -19,23 +18,36 @@ const client = createRequest({
     timeout: REQUEST_TIMEOUT
   },
   beforeRequest(config) {
-    const userStore = useUserStoreWithOut()
+    // 开源基础版无认证域：请求头不带 Authorization
     return {
       ...config,
       headers: {
         'Content-Type': CONTENT_TYPE,
-        ...(userStore.token ? { Authorization: userStore.token } : {}),
         ...config.headers
       }
     }
   },
   transformResponse(response: AxiosResponse) {
-    if (response.config.responseType === 'blob') return response
+    if (response.config.responseType === 'blob') {
+      // blob 端点的失败面仍返回 200+JSON 信封——按 content-type 判别回错误处理
+      // （先解文本再按信封分支，Blob 强转信封恒 undefined 的旧坑见内部版 BL-WEB-027）
+      const ct = String((response.headers as Record<string, unknown>)?.['content-type'] || '')
+      if (ct.includes('application/json')) {
+        return response.data
+          .text()
+          .then((txt: string) => JSON.parse(txt) as ApiResponse)
+          .then((result: ApiResponse) => {
+            throw Object.assign(new Error(result.message || `Request failed (${result.code})`), {
+              code: result.code
+            })
+          })
+      }
+      return response
+    }
 
     const result = response.data as ApiResponse
     if (result.code === SUCCESS_CODE) return result
 
-    if (result.code === 401) void useUserStoreWithOut().logout()
     throw Object.assign(new Error(result.message || `Request failed (${result.code})`), {
       code: result.code
     })

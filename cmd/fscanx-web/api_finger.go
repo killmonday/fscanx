@@ -10,12 +10,14 @@ package main
 // 条目身份 = (file, id)——SQLite rowid。name 不构成身份（fingers_http 实测 30 组重名）。
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -113,8 +115,24 @@ func serializeFingerEntry(file string, entry json.RawMessage) (string, error) {
 		if strings.TrimSpace(e.Name) == "" {
 			return "", errNameRequired
 		}
-		b, err := json.MarshalIndent(e, prefix, indent)
-		return string(b), err
+		// label 词法校验（BL-FP-007）：引擎 logic 表达式标识符为字母/下划线序列
+		// （words/logic lexer.go isLetter，不含数字），label 带数字会使表达式静默失效
+		for _, r := range e.Rule {
+			if !gobyLabelRe.MatchString(r.Label) {
+				return "", fmt.Errorf("label %q 不合法：只能包含字母或下划线（引擎组合表达式不支持数字）", r.Label)
+			}
+		}
+		// logic 词法字符校验：字母（含 unicode）、下划线、()!&|、空白之外为 ILLEGAL token，
+		// parser 收集错误但 goby.go 不检查——表达式静默失效
+		if logicIllegalRe.MatchString(e.Logic) {
+			return "", fmt.Errorf("logic 含非法字符：只允许字母、下划线、括号、! && ||（不支持数字）")
+		}
+		// logic 悬空引用校验（BL-FP-006）：引擎按 rule label 构建求值环境，logic 引用
+		// 不存在的 label 时该分支缺键恒 false——识别能力静默损失（HFS 删 c 事故场景）
+		if missing := danglingLogicLabels(e.Logic, e.Rule); len(missing) > 0 {
+			return "", fmt.Errorf("logic 引用了规则中不存在的 label %s，请同步修改 logic", strings.Join(missing, ", "))
+		}
+		return marshalNoHTMLEscape(&e, prefix, indent)
 	case "fingers_http":
 		prefix, indent = "    ", "    "
 		var e fingersEntrySchema
@@ -124,10 +142,52 @@ func serializeFingerEntry(file string, entry json.RawMessage) (string, error) {
 		if strings.TrimSpace(e.Name) == "" {
 			return "", errNameRequired
 		}
-		b, err := json.MarshalIndent(e, prefix, indent)
-		return string(b), err
+		return marshalNoHTMLEscape(&e, prefix, indent)
 	}
 	return "", errUnknownFile
+}
+
+// logicIdentRe logic 表达式中的标识符提取——与引擎 lexer readIdentifier 对齐
+// （字母/下划线连续序列，遇数字截断；'a1' 提取 'a' 而非 'a1'，数字由 logicIllegalRe 拦截）
+var logicIdentRe = regexp.MustCompile(`[A-Za-z_]+`)
+
+// gobyLabelRe label 词法契约：字母或下划线（引擎标识符词法，无数字）
+var gobyLabelRe = regexp.MustCompile(`^[A-Za-z_]+$`)
+
+// logicIllegalRe logic 词法合法字符集之外的字符（数字/符号等 ILLEGAL token 来源）
+var logicIllegalRe = regexp.MustCompile(`[^\p{L}_()!&|\s]`)
+
+// danglingLogicLabels 返回 logic 中引用了、但 rule labels 里不存在的标识符（按出现顺序去重）。
+// rule 多于 logic 的反向冗余无害，不校验。
+func danglingLogicLabels(logicExpr string, rules []gobyRuleItem) []string {
+	labels := make(map[string]bool, len(rules))
+	for _, r := range rules {
+		labels[r.Label] = true
+	}
+	var missing []string
+	seen := map[string]bool{}
+	for _, m := range logicIdentRe.FindAllString(logicExpr, -1) {
+		if !labels[m] && !seen[m] {
+			seen[m] = true
+			missing = append(missing, m)
+		}
+	}
+	return missing
+}
+
+// marshalNoHTMLEscape 缩进序列化且不转义 <>&——json.MarshalIndent 默认开 HTML 转义，
+// 会把指纹 feature 中的 <>& 写成 unicode 转义污染明文快照（BL-FP-006）。Encoder.SetIndent
+// 与 MarshalIndent 共用同一 indent 实现，输出除转义外逐字节一致；Encode 末尾多一个换行，
+// TrimSuffix 对齐契约。
+func marshalNoHTMLEscape(v interface{}, prefix, indent string) (string, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent(prefix, indent)
+	if err := enc.Encode(v); err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix(buf.String(), "\n"), nil
 }
 
 // ---- 端点 ----

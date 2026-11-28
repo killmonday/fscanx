@@ -23,7 +23,7 @@ func testRenderReq() (*putPocReq, *server) {
 				Method: "get",
 				Path:   "/first?id={{rand}}",
 				Headers: map[string]string{
-					"X-Test":  "1",
+					"X-Test":       "1",
 					"Content-Type": "text/xml",
 				},
 				FollowRedirects: true,

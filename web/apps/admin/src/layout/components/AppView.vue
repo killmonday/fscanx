@@ -22,7 +22,9 @@
     <router-view>
       <template #default="{ Component, route }">
         <keep-alive :include="cachedViews">
-          <component :is="Component" :key="route.fullPath" />
+          <!-- key 用 path 而非 fullPath（BL-WEB-015）：project/view 走 query 承载上下文，
+               query 变化不重挂载页面（重挂载会毁扫描会话与表单态）；页面身份只看路径 -->
+          <component :is="Component" :key="route.path" />
         </keep-alive>
       </template>
     </router-view>

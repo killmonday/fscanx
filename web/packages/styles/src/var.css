@@ -1,85 +1,180 @@
+/* fscanx-web 设计令牌（BL-WEB-028 暗色专业风改版）：
+   两套主题共用一套语义结构——暗色为默认主打（安全工具语境），
+   浅色同步维护。色彩纪律：主色统一蓝系，success/warning/danger
+   各自成系不与主色混用；组件圆角统一 8px 档。 */
+
 html:root {
-  --el-color-primary: #5b5bd6;
-  --el-color-primary-light-3: #7c7cdf;
-  --el-color-primary-light-5: #9d9de8;
-  --el-color-primary-light-7: #c1c1f1;
-  --el-color-primary-light-8: #dadaf7;
-  --el-color-primary-light-9: #eeeeff;
-  --el-color-primary-dark-2: #4949b8;
-  --el-bg-color: #fff;
-  --el-bg-color-page: #f6f7fb;
-  --el-bg-color-overlay: #fff;
-  --el-fill-color-blank: #fff;
-  --el-fill-color-light: #f5f6fa;
-  --el-border-color: #dfe3ea;
-  --el-border-color-light: #e7eaf0;
-  --el-border-color-lighter: #edf0f5;
-  --el-text-color-primary: #273142;
-  --el-text-color-regular: #526077;
-  --el-text-color-secondary: #7a879c;
+  --el-color-primary: #2563eb;
+  --el-color-primary-light-3: #6289ee;
+  --el-color-primary-light-5: #8fa9f3;
+  --el-color-primary-light-7: #bccdf8;
+  --el-color-primary-light-8: #d3dff9;
+  --el-color-primary-light-9: #e9effc;
+  --el-color-primary-dark-2: #1d4fd8;
+
+  --el-color-success: #16a34a;
+  --el-color-success-light-3: #5cb877;
+  --el-color-success-light-5: #8ccc9f;
+  --el-color-success-light-7: #bcdfc7;
+  --el-color-success-light-8: #d5ebdc;
+  --el-color-success-light-9: #eaf5ee;
+  --el-color-success-dark-2: #128740;
+
+  --el-color-warning: #d97706;
+  --el-color-warning-light-3: #e29a44;
+  --el-color-warning-light-5: #ebbd7f;
+  --el-color-warning-light-7: #f4dcb6;
+  --el-color-warning-light-8: #f8e9cf;
+  --el-color-warning-light-9: #fcf4e8;
+  --el-color-warning-dark-2: #b36207;
+
+  --el-color-danger: #dc2626;
+  --el-color-danger-light-3: #e35c5c;
+  --el-color-danger-light-5: #ea9090;
+  --el-color-danger-light-7: #f2c3c3;
+  --el-color-danger-light-8: #f6d8d8;
+  --el-color-danger-light-9: #fbeaea;
+  --el-color-danger-dark-2: #b91c1c;
+  --el-color-error: #dc2626;
+  --el-color-error-light-3: #e35c5c;
+  --el-color-error-light-5: #ea9090;
+  --el-color-error-light-7: #f2c3c3;
+  --el-color-error-light-8: #f6d8d8;
+  --el-color-error-light-9: #fbeaea;
+  --el-color-error-dark-2: #b91c1c;
+
+  --el-color-info: #64748b;
+  --el-color-info-light-3: #8b98ab;
+  --el-color-info-light-5: #b3bcc9;
+  --el-color-info-light-7: #d5dae2;
+  --el-color-info-light-8: #e4e8ee;
+  --el-color-info-light-9: #f1f4f7;
+  --el-color-info-dark-2: #52627a;
+
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f4f6fa;
+  --el-bg-color-overlay: #ffffff;
+  --el-fill-color-blank: #ffffff;
+  --el-fill-color-light: #f5f7fb;
+  --el-border-color: #dce1ea;
+  --el-border-color-light: #e4e8f0;
+  --el-border-color-lighter: #eef1f6;
+  --el-text-color-primary: #1a2436;
+  --el-text-color-regular: #46536b;
+  --el-text-color-secondary: #77839b;
 
   /* Navigation */
   --left-menu-max-width: 224px;
   --left-menu-min-width: 72px;
-  --left-menu-bg-color: #fff;
-  --left-menu-bg-light-color: #f8f9fc;
-  --left-menu-bg-active-color: #eeeeff;
-  --left-menu-text-color: #64748b;
-  --left-menu-text-active-color: #5252c9;
-  --left-menu-collapse-bg-active-color: #eeeeff;
+  --left-menu-bg-color: #ffffff;
+  --left-menu-bg-light-color: #f7f9fc;
+  --left-menu-bg-active-color: #e9effc;
+  --left-menu-text-color: #5a6a86;
+  --left-menu-text-active-color: #1d4fd8;
+  --left-menu-collapse-bg-active-color: #e9effc;
   --layout-rail-width: 72px;
 
   /* Shell */
   --logo-height: 60px;
-  --logo-title-text-color: #172033;
-  --top-header-bg-color: #fff;
-  --top-header-text-color: #526077;
-  --top-header-hover-color: #f4f5fb;
-  --layout-border-color: #e7eaf0;
+  --logo-title-text-color: #101a2e;
+  --top-header-bg-color: #ffffff;
+  --top-header-text-color: #46536b;
+  --top-header-hover-color: #f2f5fa;
+  --layout-border-color: #e4e8f0;
   --layout-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 8px 24px rgb(15 23 42 / 4%);
   --top-tool-height: var(--logo-height);
   --top-tool-p-x: 0;
   --tags-view-height: 38px;
 
   /* Content */
-  --app-content-padding: 24px;
-  --app-content-bg-color: #f6f7fb;
+  --app-content-padding: 5px;
+  --app-content-bg-color: #f4f6fa;
   --app-footer-height: 50px;
   --transition-time-02: 0.2s;
+
+  /* 全局组件观感（两主题共用） */
+  --el-border-radius-base: 8px;
+  /* 菜单悬浮兜底（BL-WEB-029）：element 菜单表面默认 primary-light-9，暗色下近黑违和；
+     未被组件 popper 类覆盖的菜单表面也吃到适配色 */
+  --el-menu-hover-bg-color: #e9effc;
+  --fx-card-shadow: 0 1px 2px rgb(15 23 42 / 3%), 0 6px 20px rgb(15 23 42 / 4%);
 }
 
 html:root.dark {
-  --el-color-primary: #818cf8;
-  --el-color-primary-light-3: #747ee0;
-  --el-color-primary-light-5: #5e68bd;
-  --el-color-primary-light-7: #454e86;
-  --el-color-primary-light-8: #343c67;
-  --el-color-primary-light-9: #252c49;
-  --el-color-primary-dark-2: #9aa2fa;
-  --el-bg-color: #151e30;
-  --el-bg-color-page: #0b1120;
-  --el-bg-color-overlay: #1b2538;
-  --el-fill-color-blank: #151e30;
-  --el-fill-color-light: #1c2638;
-  --el-fill-color: #1a2436;
-  --el-fill-color-dark: #0f1726;
-  --el-border-color: #344055;
-  --el-border-color-light: #2d394c;
-  --el-border-color-lighter: #273244;
-  --el-text-color-primary: #f1f5f9;
-  --el-text-color-regular: #cbd5e1;
-  --el-text-color-secondary: #94a3b8;
-  --left-menu-bg-color: #111827;
-  --left-menu-bg-light-color: #151e30;
-  --left-menu-bg-active-color: #252e47;
-  --left-menu-text-color: #94a3b8;
-  --left-menu-text-active-color: #c7d2fe;
-  --left-menu-collapse-bg-active-color: #252e47;
-  --logo-title-text-color: #f8fafc;
-  --top-header-bg-color: #111827;
-  --top-header-text-color: #cbd5e1;
-  --top-header-hover-color: #1c2638;
-  --layout-border-color: #273244;
-  --layout-shadow: 0 1px 2px rgb(0 0 0 / 18%), 0 10px 30px rgb(0 0 0 / 18%);
-  --app-content-bg-color: #0b1120;
+  --el-color-primary: #4c8dff;
+  --el-color-primary-light-3: #3f74d4;
+  --el-color-primary-light-5: #335ea8;
+  --el-color-primary-light-7: #274676;
+  --el-color-primary-light-8: #1f3859;
+  --el-color-primary-light-9: #182b46;
+  --el-color-primary-dark-2: #6da3ff;
+
+  --el-color-success: #34d399;
+  --el-color-success-light-3: #2eb684;
+  --el-color-success-light-5: #25906a;
+  --el-color-success-light-7: #1d5f48;
+  --el-color-success-light-8: #174837;
+  --el-color-success-light-9: #122f25;
+  --el-color-success-dark-2: #5ce3ae;
+
+  --el-color-warning: #fbbf24;
+  --el-color-warning-light-3: #d4a32b;
+  --el-color-warning-light-5: #a37e26;
+  --el-color-warning-light-7: #6b5220;
+  --el-color-warning-light-8: #523e19;
+  --el-color-warning-light-9: #362912;
+  --el-color-warning-dark-2: #fccf4f;
+
+  --el-color-danger: #f87171;
+  --el-color-danger-light-3: #d46062;
+  --el-color-danger-light-5: #a34b4d;
+  --el-color-danger-light-7: #6c3335;
+  --el-color-danger-light-8: #532729;
+  --el-color-danger-light-9: #371a1b;
+  --el-color-danger-dark-2: #fa9090;
+  --el-color-error: #f87171;
+  --el-color-error-light-3: #d46062;
+  --el-color-error-light-5: #a34b4d;
+  --el-color-error-light-7: #6c3335;
+  --el-color-error-light-8: #532729;
+  --el-color-error-light-9: #371a1b;
+  --el-color-error-dark-2: #fa9090;
+
+  --el-color-info: #8290a9;
+  --el-color-info-light-3: #6f7c93;
+  --el-color-info-light-5: #576376;
+  --el-color-info-light-7: #3a4353;
+  --el-color-info-light-8: #2d3441;
+  --el-color-info-light-9: #20252f;
+  --el-color-info-dark-2: #98a5bc;
+
+  --el-bg-color: #121726;
+  --el-bg-color-page: #0b0e17;
+  --el-bg-color-overlay: #161c2e;
+  --el-fill-color-blank: #121726;
+  --el-fill-color-light: #1a2136;
+  --el-fill-color: #171e30;
+  --el-fill-color-dark: #0e1220;
+  --el-border-color: #262f47;
+  --el-border-color-light: #202941;
+  --el-border-color-lighter: #1b2338;
+  --el-text-color-primary: #e8edf7;
+  --el-text-color-regular: #b6c0d4;
+  --el-text-color-secondary: #8290a9;
+  --left-menu-bg-color: #0e1322;
+  --left-menu-bg-light-color: #121726;
+  --left-menu-bg-active-color: #1a2440;
+  --left-menu-text-color: #8c99b3;
+  --left-menu-text-active-color: #6ea8ff;
+  --left-menu-collapse-bg-active-color: #1a2440;
+  --logo-title-text-color: #f2f6ff;
+  --top-header-bg-color: #0e1322;
+  --top-header-text-color: #b6c0d4;
+  --top-header-hover-color: #1a2136;
+  --layout-border-color: #1f2842;
+  --layout-shadow: 0 1px 2px rgb(0 0 0 / 24%), 0 10px 30px rgb(0 0 0 / 22%);
+  --app-content-bg-color: #0b0e17;
+
+  --el-menu-hover-bg-color: #1a2440;
+  --fx-card-shadow: 0 1px 2px rgb(0 0 0 / 26%), 0 8px 24px rgb(0 0 0 / 18%);
 }

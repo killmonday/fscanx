@@ -8,6 +8,7 @@ export default {
     ok: 'OK',
     cancel: 'Cancel',
     reload: 'Reload current',
+    darkTheme: 'Dark theme',
     closeTab: 'Close current',
     closeTheLeftTab: 'Close left',
     closeTheRightTab: 'Close right',
@@ -33,8 +34,8 @@ export default {
     collapseNavigation: 'Collapse navigation'
   },
   login: {
-    welcome: 'Welcome to the system',
-    message: 'Backstage management system',
+    welcome: 'Recon workbench, one stop',
+    message: 'Portscan, assets, POC hunting and recon tools in one place',
     username: 'Username',
     password: 'Password',
     register: 'Register',

@@ -164,7 +164,8 @@
       backdrop-filter: blur(16px);
 
       :deep(.v-logo) {
-        min-width: var(--left-menu-max-width);
+        /* top 布局 logo 不占侧栏宽度语义——收紧给 8 项菜单让位（BL-WEB-029） */
+        min-width: 150px;
       }
     }
 
@@ -269,6 +270,7 @@
       border-bottom: 1px solid var(--layout-border-color);
       backdrop-filter: blur(16px);
     }
+
 
     &__toolbar {
       z-index: 20;

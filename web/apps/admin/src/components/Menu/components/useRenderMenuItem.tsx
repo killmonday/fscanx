@@ -35,7 +35,14 @@ export const useRenderMenuItem = (menuMode: ComputedRef<'vertical' | 'horizontal
             <ElSubMenu
               index={fullPath}
               teleported
-              popperClass={unref(menuMode) === 'vertical' ? `${prefixCls}-popper--vertical` : ''}
+              // popperClass 两种模式都要传（BL-WEB-029）：horizontal 传空串会让子菜单弹层
+              // 完全吃 element 原始默认（无圆角描边、暗色悬浮=primary-light-9 近黑块）；
+              // 对应样式类 .v-submenu-popper--vertical / .v-menu-popper--horizontal 均已存在
+              popperClass={
+                unref(menuMode) === 'vertical'
+                  ? `${prefixCls}-popper--vertical`
+                  : 'v-menu-popper--horizontal'
+              }
             >
               {{
                 title: () => renderMenuTitle(meta),
